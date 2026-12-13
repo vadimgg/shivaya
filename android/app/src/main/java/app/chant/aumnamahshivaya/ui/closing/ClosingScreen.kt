@@ -2,15 +2,11 @@ package app.chant.aumnamahshivaya.ui.closing
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.text.BasicText
@@ -64,11 +60,10 @@ private typealias Metrics = Tokens.Layout.Closing
  * The end (iOS: ClosingView): the linga at rest after the chant, only its golden rim in the darkness (no drops now), or
  * Shiva's picture beneath a veil, as full of light as the chant left it; the count and the time, "Shanti", and Return.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClosingScreen(result: ChantSession.Result, controls: ChantControls) {
     val ink = LocalInk.current
-    val bottomInset = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    val bottomInset = Stage.bottomInset()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fullHeight = maxHeight
         when (result.chant) {

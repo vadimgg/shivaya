@@ -20,16 +20,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -134,7 +130,6 @@ private typealias Metrics = Tokens.Layout.Setup
  * crown; from Shiva, the snow crosses Kailash and the golden rim emerges beneath it. The name dissolves as the new one
  * gathers, the controls cross over as the wave reaches them, and the tones ease to the new chant's.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SetupScreen(
     setup: ChantSession.Phase.Setup,
@@ -172,6 +167,12 @@ internal fun SetupScreen(
     /** Settings over the start screen: hidden, shown, or closing (its lines still leaving), mounted until they have gone. */
     var settings by rememberSaveable { mutableStateOf(SettingsOverlay.HIDDEN) }
     val showsSettings = settings == SettingsOverlay.SHOWN
+    var settingsPrepared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        // Measure the hidden settings once the start screen has had a chance to settle.
+        delay((Tokens.Motion.screenFade * 1_000).toLong())
+        settingsPrepared = true
+    }
 
     // where TalkBack's focus goes back to as Settings closes (iOS: footerFocused)
     val footerFocus = remember { FocusRequester() }
@@ -266,7 +267,7 @@ internal fun SetupScreen(
     // gives way to Settings only: the count panel takes its count over in place, and its words give way inside it.
     val away = if (linesAway) SettingsMotion.Way.GOING else SettingsMotion.Way.COMING
     val countAway = if (showsSettings) SettingsMotion.Way.GOING else SettingsMotion.Way.COMING
-    val bottomInset = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    val bottomInset = Stage.bottomInset()
     val footer = (Metrics.footerHeight + Metrics.footerGap + Metrics.footerBottom).dp + bottomInset
 
     // where the wheel's chosen count stands, for the count panel to take it over in place
@@ -285,7 +286,10 @@ internal fun SetupScreen(
             val waveOrigin = waveOrigin(aum, screen)
             // the controls' wave, on the screen in dp (as iOS's in points), for how far a landing's light has to travel
             val wave = ChantChange(since = 0.0, size = Size(maxWidth.value, maxHeight.value), origin = waveOrigin, effect = change.effect)
-            Backdrop(change, aum, screen, waveOrigin, skyPlayback) {
+            // The panels sit over a dark veil. Hold the painting there so the UI has the frame budget.
+            val panelMounted = settings != SettingsOverlay.HIDDEN || countPanel != CountPanel.Closed
+            val backdropPlayback = if (panelMounted) Playback.PAUSED else skyPlayback
+            Backdrop(change, aum, screen, waveOrigin, backdropPlayback) {
                 // where the drop gathers, in the painting's image px: just beneath the title's foot
                 val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
                 KindleRenderer.imageY(aum, y.toDouble(), Stage.kindleY)
@@ -300,7 +304,7 @@ internal fun SetupScreen(
 
             TitleAndPlan(
                 setup, controls, change, light, wave, countPanel,
-                titleTop = titleTop, footer = footer, away = away, countAway = countAway,
+                titleTop = titleTop, footer = footer, away = away, countAway = countAway, panelMounted = panelMounted,
                 titleBottom = titleBottom, originY = { origin.y },
                 changeChant = ::changeChant, openCountPanel = ::openCountPanel,
                 onTitleBottom = { titleBottom = it }, onChosenBounds = { chosenBounds = it },
@@ -315,7 +319,7 @@ internal fun SetupScreen(
                 label = "veil",
             )
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color.Black))
-            if (settings != SettingsOverlay.HIDDEN) {
+            if (settingsPrepared || settings != SettingsOverlay.HIDDEN) {
                 SettingsScreen(setup, controls, reminder, settings, titleTop = titleTop, footerHeight = footer)
             }
             // the count panel, its chosen count where the wheel showed it, its name where the chant's stood
@@ -392,6 +396,7 @@ private fun TitleAndPlan(
     footer: Dp,
     away: SettingsMotion.Way,
     countAway: SettingsMotion.Way,
+    panelMounted: Boolean,
     titleBottom: Float?,
     originY: () -> Float,
     changeChant: () -> Unit,
@@ -402,7 +407,7 @@ private fun TitleAndPlan(
 ) {
     val titleReach = with(LocalDensity.current) { TITLE_REACH.toPx() }
     val frame = frameTime(
-        paused = change.handoff == null && light.state == StartScreenLight.State.IDLE,
+        paused = panelMounted || (change.handoff == null && light.state == StartScreenLight.State.IDLE),
         minimumInterval = 1.0 / 30,
     )
     val currentWave = rememberUpdatedState(wave)

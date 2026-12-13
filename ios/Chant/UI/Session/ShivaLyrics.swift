@@ -1,11 +1,18 @@
 import SwiftUI
 
+/// The shared playback display inputs for a lyric.
+struct LyricSample {
+    let time: Double
+    let dim: Double
+    let animated: Bool
+}
+
 /// The words follow the audible track even in stillness, with the same dimming and pause veil as the session.
 struct ShivaLyrics: View {
     let timeline: ChantTimeline
     let playback: Playback
     /// Where the chant is, and how dimmed the screen.
-    let sample: () -> (time: Double, dim: Double)
+    let sample: () -> LyricSample
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -26,8 +33,9 @@ struct ShivaLyrics: View {
                 let slot = MantraAtlas.slot
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: playback == .paused || scenePhase != .active)) { _ in
                     let sample = sample()
-                    if let cue = timeline.shivaWord(at: sample.time, release: Self.echoTime) {
-                        let level = Self.light(at: sample.time, in: cue)
+                    if let cue = timeline.shivaWord(at: sample.time, release: sample.animated ? Self.echoTime : 0) {
+                        let level = sample.animated ? Self.light(at: sample.time, in: cue)
+                            : (ink: 1.0, glow: 1.0, offset: 0.0, maskEdge: Double(slot.height))
                         Rectangle()
                             .fill(ShaderLibrary.shivaLyric(
                                 .float(slot.width * scale),

@@ -36,6 +36,7 @@ import app.chant.aumnamahshivaya.theme.Ink
 import app.chant.aumnamahshivaya.theme.InkText
 import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.Tokens
+import app.chant.aumnamahshivaya.theme.inkTracking
 import app.chant.aumnamahshivaya.theme.formatMinutes
 import app.chant.aumnamahshivaya.ui.components.CapsuleButtonStyle
 import app.chant.aumnamahshivaya.ui.components.Glow
@@ -201,7 +202,7 @@ private fun MeasureGlow(title: String, lit: () -> Lit) {
     val ink = LocalInk.current
     GlowingText(
         title, Ink.style(Tokens.Typography.words).copy(color = Color.Transparent), { ink.accent(0.25 * lit().glow) },
-        radius = { 6.0 }, measurePadding.clearAndSetSemantics {},
+        radius = { 6.0 }, measurePadding.inkTracking(Tokens.Typography.words).clearAndSetSemantics {},
     )
 }
 

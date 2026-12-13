@@ -50,10 +50,12 @@ internal fun CountNumeral(text: String, modifier: Modifier = Modifier, lit: () -
     val style = Ink.style(Tokens.Typography.countNumeral).copy(textAlign = TextAlign.Center)
     val glowing by remember(lit) { derivedStateOf { lit().glow > 0 } }
     Box(modifier) {
+        // A reel shows several numerals at once. A text shadow keeps each glyph to one draw.
         GlowingText(
             text, style.copy(brush = ink.lightToAccent),
             glow = { ink.accent(Tokens.Emphasis.glow + 0.3 * lit().glow) }, radius = { 18 + 10 * lit().glow },
             strength = { near().toFloat() },
+            drawing = Glow.STAND_IN,
         )
         // brightening toward white
         if (glowing) {
@@ -89,9 +91,10 @@ internal fun GlowingText(
     radius: () -> Double,
     modifier: Modifier = Modifier,
     strength: () -> Float = { 1f },
+    drawing: Glow = Glow.drawn,
 ) {
     Box(modifier) {
-        when (Glow.drawn) {
+        when (drawing) {
             Glow.BLURRED -> {
                 // the glow is the text's copy: TalkBack reads the text once
                 BasicText(

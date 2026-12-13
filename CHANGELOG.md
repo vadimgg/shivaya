@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.4] — 2026-12-14
+
+Playback polish on iOS and Android, with faster Android Settings and count editing.
+
+- Aum Namah Shivaya lyrics have a warm gold bloom around the lettering and ornaments, with a simple rise and fade.
+- Time remaining stays visible below the count throughout a timed chant, including when the playback controls are hidden.
+- Pause and resume use the same fade on both platforms, with the paused heading above the lyrics. Text spacing, capsule sizes, and control placement align more closely across screens.
+- Android prepares the Settings layout ahead of the first tap, holds the backdrop still behind Settings and the count editor, and renders the count dials with fewer layers.
+
 ## [0.1.0-beta.3] — 2026-12-14
 
 Android update for smoother chant transitions and playback.

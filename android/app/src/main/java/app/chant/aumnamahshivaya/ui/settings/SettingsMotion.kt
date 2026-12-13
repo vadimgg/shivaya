@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
@@ -20,7 +21,7 @@ private typealias Time = Tokens.Motion.Settings
 /**
  * How the start screen and its settings give way to each other (iOS: SettingsMotion). Everything flows one way:
  * opening, the start screen's lines lift and dissolve, the nearest the Settings button first (as the chant's name does
- * when the chant changes: drifting apart, blurring, fading), the settings' name gathers in the title's place and its
+ * when the chant changes: drifting apart and fading), the settings' name gathers in the title's place and its
  * rows rise into place after it, one by one; closing runs back down, a little quicker. With "Remove animations", the
  * system ends Compose's animations at once. Its springs and curves are SwiftUI's (Springs.kt).
  */
@@ -81,7 +82,9 @@ internal fun Modifier.dissolve(amount: () -> Float, rise: Float = 12f, spread: F
         translationY = -rise.dp.toPx() * amount
         alpha = 1 - amount
         val radius = blur.dp.toPx() * amount
-        renderEffect = if (radius > 0) BlurEffect(radius, radius, TileMode.Decal) else null
+        renderEffect = if (radius > 0 && amount < 1) BlurEffect(radius, radius, TileMode.Decal) else null
+        // Wide rows can fade their text and controls directly. Only the small titles blur.
+        compositingStrategy = if (radius > 0 && amount < 1) CompositingStrategy.Auto else CompositingStrategy.ModulateAlpha
         transformOrigin = TransformOrigin.Center
     }
 
@@ -98,7 +101,7 @@ internal fun Modifier.settingsAway(way: SettingsMotion.Way, fromButton: Int): Mo
     val amount = animateFloatAsState(
         if (way == SettingsMotion.Way.GOING) 1f else 0f, SettingsMotion.startLine(order, way), label = "settingsAway",
     )
-    dissolve({ amount.value }, rise = 14f)
+    dissolve({ amount.value }, rise = 14f, blur = if (fromButton == 2) 4f else 0f)
 }
 
 /** A line of the settings rising into place from below, or sinking away (iOS: SettingsLine): `order` from the top. */
@@ -106,5 +109,5 @@ internal fun Modifier.settingsLine(way: SettingsMotion.Way, order: Int, spread: 
     val amount = animateFloatAsState(
         if (way == SettingsMotion.Way.COMING) 0f else 1f, SettingsMotion.settingsLine(order, way), label = "settingsLine",
     )
-    dissolve({ amount.value }, rise = -16f, spread = spread, blur = 3f)
+    dissolve({ amount.value }, rise = -16f, spread = spread, blur = if (order == 0) 3f else 0f)
 }

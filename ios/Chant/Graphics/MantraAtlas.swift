@@ -88,10 +88,54 @@ final class MantraAtlas {
         return image
     }
 
-    private static func writeMasks(_ ink: [Float], width: Int, height: Int, into rgba: inout [UInt8], at offset: Int) {
-        let close = blur(ink, W: width, H: height, sigma: Composition.closeGlow * scale,
+    /// Aum's app lettering in display colors, with its halo baked into the image once.
+    static let goldArtwork = words.map { word -> CGImage? in
+        let rasterScale: CGFloat = 2
+        let width = Int(slot.width * rasterScale), height = Int(slot.height * rasterScale)
+        let (ink, _) = draw(word, W: width, H: height, rasterScale: rasterScale)
+        let (close, wide) = bloomMasks(ink, width: width, height: height, rasterScale: rasterScale)
+        let tone = Tokens.Color.AumLyric.self
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        for y in 0..<height {
+            let point = CGFloat(y) / rasterScale
+            let t = min(max((point - (baseline - capHeight)) / capHeight, 0), 1)
+            let red = point > split ? tone.subtitle.red : tone.top.red + t * (tone.bottom.red - tone.top.red)
+            let green = point > split ? tone.subtitle.green : tone.top.green + t * (tone.bottom.green - tone.top.green)
+            let blue = point > split ? tone.subtitle.blue : tone.top.blue + t * (tone.bottom.blue - tone.top.blue)
+            for x in 0..<width {
+                let p = y * width + x, i = 4 * p
+                let print = Double(ink[p])
+                let glow = (Composition.goldCloseBloom * displayLight(close[p])
+                    + Composition.goldWideBloom * displayLight(wide[p])) * (1 - print)
+                rgba[i] = UInt8((print * red + glow * tone.halo.red) * 255 + 0.5)
+                rgba[i + 1] = UInt8((print * green + glow * tone.halo.green) * 255 + 0.5)
+                rgba[i + 2] = UInt8((print * blue + glow * tone.halo.blue) * 255 + 0.5)
+                rgba[i + 3] = UInt8((print + glow) * 255 + 0.5)
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                       bytesPerRow: width * 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    // The glow masks hold linear light. Convert them as Shiva's lyric shader does.
+    private static func displayLight(_ linear: Float) -> Double {
+        linear <= 0.0031308 ? 12.92 * Double(linear) : 1.055 * pow(Double(linear), 1 / 2.4) - 0.055
+    }
+
+    private static func bloomMasks(_ ink: [Float], width: Int, height: Int, rasterScale: CGFloat) -> ([Float], [Float]) {
+        let close = blur(ink, W: width, H: height, sigma: Composition.closeGlow * rasterScale,
                          gain: Float(Composition.closeGain))
-        let wide = blur(ink, W: width, H: height, sigma: Composition.wideGlow * scale, gain: Float(Composition.wideGain))
+        let wide = blur(ink, W: width, H: height, sigma: Composition.wideGlow * rasterScale,
+                        gain: Float(Composition.wideGain))
+        return (close, wide)
+    }
+
+    private static func writeMasks(_ ink: [Float], width: Int, height: Int, into rgba: inout [UInt8], at offset: Int) {
+        let (close, wide) = bloomMasks(ink, width: width, height: height, rasterScale: scale)
         for p in ink.indices {
             let i = offset + p * 4
             rgba[i] = UInt8(min(ink[p] * 255 + 0.5, 255))
@@ -101,11 +145,12 @@ final class MantraAtlas {
     }
 
     /// One word's composition as coverage 0…1, and the Devanagari word's half width in points.
-    private static func draw(_ word: Word, W: Int, H: Int, subline: CGFloat = MantraAtlas.subline) -> ([Float], CGFloat) {
+    private static func draw(_ word: Word, W: Int, H: Int, subline: CGFloat = MantraAtlas.subline,
+                             rasterScale: CGFloat = MantraAtlas.scale) -> ([Float], CGFloat) {
         let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W,
                             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
         ctx.translateBy(x: 0, y: CGFloat(H))                // points, y down
-        ctx.scaleBy(x: scale, y: -scale)
+        ctx.scaleBy(x: rasterScale, y: -rasterScale)
         ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
         ctx.setFillColor(gray: 1, alpha: 1)
         let cx = slot.width / 2

@@ -4,11 +4,9 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.createBitmap
 import app.chant.aumnamahshivaya.theme.Fonts
@@ -20,6 +18,7 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /** The shared iOS and Android lyric layout, rasterized once for each word. */
 internal object MantraAtlas {
@@ -48,8 +47,6 @@ internal object MantraAtlas {
     const val devaSize = Tokens.Mantra.devanagariSize
     const val capHeight = Tokens.Mantra.capHeight      // Cinzel's capitals at 48 pt, roughly
 
-    private enum class Finish { MASK, GOLD }
-
     @Volatile
     private var aumWords: Map<Word, Bitmap>? = null
 
@@ -60,10 +57,9 @@ internal object MantraAtlas {
         val devanagari = resources.getFont(Fonts.devanagari)
         val pixelScale = 2f
         return words.associateWith { word ->
-            createBitmap((slotWidth * pixelScale).toInt(), (slotHeight * pixelScale).toInt()).also { bitmap ->
-                draw(Canvas(bitmap), word, title, devanagari, subline, pixelScale, Finish.GOLD)
-                bitmap.prepareToDraw()
-            }
+            val ink = rasterize(word, title, devanagari, subline, pixelScale)
+            goldBitmap(ink, (slotWidth * pixelScale).toInt(), (slotHeight * pixelScale).toInt(), pixelScale)
+                .also { it.prepareToDraw() }
         }.also { aumWords = it }
     }
 
@@ -76,47 +72,78 @@ internal object MantraAtlas {
         val h = (slotHeight * scale).toInt()
         val title = resources.getFont(Fonts.title)
         val devanagari = resources.getFont(Fonts.devanagari)
-        val bitmap = createBitmap(w, h, Bitmap.Config.ALPHA_8)
-        draw(Canvas(bitmap), word, title, devanagari, subline, scale.toFloat(), Finish.MASK)
-        val stride = bitmap.rowBytes
-        val bytes = ByteBuffer.allocateDirect(stride * h)
-        bitmap.copyPixelsToBuffer(bytes)
-        bitmap.recycle()
-        val ink = FloatArray(w * h) { (bytes.get((it / w) * stride + it % w).toInt() and 0xFF) / 255f }
+        val ink = rasterize(word, title, devanagari, subline, scale.toFloat())
+        val (close, wide) = bloomMasks(ink, w, h, scale)
         val rgba = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
-        writeMasks(ink, w, h, rgba, 0)
+        for (p in ink.indices) {
+            rgba.put(channel(ink[p]).toByte())
+            rgba.put(channel(close[p]).toByte())
+            rgba.put(channel(wide[p]).toByte())
+            rgba.put(255.toByte())
+        }
         rgba.rewind()
         return GlowImage(rgba, w, h)
     }
 
-    private fun writeMasks(ink: FloatArray, width: Int, height: Int, rgba: ByteBuffer, offset: Int) {
-        val close = blur(ink, width, height, composition.closeGlow * scale, composition.closeGain.toFloat())
-        val wide = blur(ink, width, height, composition.wideGlow * scale, composition.wideGain.toFloat())
-        for (p in ink.indices) {
-            val i = offset + p * 4
-            rgba.put(i, min(ink[p] * 255 + 0.5f, 255f).toInt().toByte())
-            rgba.put(i + 1, min(close[p] * 255 + 0.5f, 255f).toInt().toByte())
-            rgba.put(i + 2, min(wide[p] * 255 + 0.5f, 255f).toInt().toByte())
-            rgba.put(i + 3, 255.toByte())
-        }
+    private fun rasterize(word: Word, title: Typeface, devanagari: Typeface, subline: Double, pixelScale: Float): FloatArray {
+        val w = (slotWidth * pixelScale).toInt()
+        val h = (slotHeight * pixelScale).toInt()
+        val bitmap = createBitmap(w, h, Bitmap.Config.ALPHA_8)
+        draw(Canvas(bitmap), word, title, devanagari, subline, pixelScale)
+        val stride = bitmap.rowBytes
+        val bytes = ByteBuffer.allocateDirect(stride * h)
+        bitmap.copyPixelsToBuffer(bytes)
+        bitmap.recycle()
+        return FloatArray(w * h) { (bytes.get((it / w) * stride + it % w).toInt() and 0xFF) / 255f }
     }
+
+    /** The same tight glow and broad bloom used for Shiva, colored and composited into a static image. */
+    private fun goldBitmap(ink: FloatArray, width: Int, height: Int, pixelScale: Float): Bitmap {
+        val (close, wide) = bloomMasks(ink, width, height, pixelScale.toDouble())
+        val tone = Tokens.Color.AumLyric
+        val pixels = IntArray(ink.size)
+        for (y in 0 until height) {
+            val point = y.toDouble() / pixelScale
+            val t = ((point - (baseline - capHeight)) / capHeight).coerceIn(0.0, 1.0)
+            val sub = point > composition.split
+            val red = if (sub) tone.subtitle.red else tone.top.red + t * (tone.bottom.red - tone.top.red)
+            val green = if (sub) tone.subtitle.green else tone.top.green + t * (tone.bottom.green - tone.top.green)
+            val blue = if (sub) tone.subtitle.blue else tone.top.blue + t * (tone.bottom.blue - tone.top.blue)
+            for (x in 0 until width) {
+                val p = y * width + x
+                val coverage = ink[p].toDouble()
+                val glow = (composition.goldCloseBloom * displayLight(close[p]) +
+                    composition.goldWideBloom * displayLight(wide[p])) * (1 - coverage)
+                val alpha = coverage + glow
+                if (alpha == 0.0) continue
+                pixels[p] = Color.argb(
+                    channel(alpha.toFloat()),
+                    channel(((coverage * red + glow * tone.halo.red) / alpha).toFloat()),
+                    channel(((coverage * green + glow * tone.halo.green) / alpha).toFloat()),
+                    channel(((coverage * blue + glow * tone.halo.blue) / alpha).toFloat()),
+                )
+            }
+        }
+        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun channel(value: Float): Int = (value * 255).roundToInt().coerceIn(0, 255)
+
+    // The glow masks hold linear light. Convert them as Shiva's lyric shader does.
+    private fun displayLight(linear: Float): Double =
+        if (linear <= 0.0031308f) 12.92 * linear else 1.055 * linear.toDouble().pow(1.0 / 2.4) - 0.055
+
+    private fun bloomMasks(ink: FloatArray, width: Int, height: Int, pixelScale: Double): Pair<FloatArray, FloatArray> =
+        blur(ink, width, height, composition.closeGlow * pixelScale, composition.closeGain.toFloat()) to
+            blur(ink, width, height, composition.wideGlow * pixelScale, composition.wideGain.toFloat())
 
     /** Shares the baselines, tracking and ornaments between Aum's artwork and Shiva's mask. */
     private fun draw(
-        canvas: Canvas, word: Word, title: Typeface, devanagari: Typeface, subline: Double, s: Float, finish: Finish,
+        canvas: Canvas, word: Word, title: Typeface, devanagari: Typeface, subline: Double, s: Float,
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             isSubpixelText = true
             color = Color.WHITE
-        }
-        val gold = finish == Finish.GOLD
-        if (gold) {
-            // Kindle's warm ivory to gold, in display sRGB, across the height of the Roman capitals.
-            paint.shader = LinearGradient(
-                0f, ((baseline - capHeight) * s).toFloat(), 0f, (baseline * s).toFloat(),
-                0xFFFFEFCE.toInt(), 0xFFF6BC7C.toInt(), Shader.TileMode.CLAMP,
-            )
-            paint.setShadowLayer(7f * s, 0f, 0f, 0xBCFFAA50.toInt())
         }
         val cx = slotWidth / 2
 
@@ -134,8 +161,6 @@ internal object MantraAtlas {
         }
 
         // the Devanagari word, centred on its own ink
-        paint.shader = null
-        if (gold) paint.color = 0xFFFFCF8C.toInt()
         paint.typeface = devanagari
         paint.textSize = (devaSize * s).toFloat()
         val ink = RectF()
@@ -143,7 +168,6 @@ internal object MantraAtlas {
         canvas.drawText(word.devanagari, (cx * s).toFloat() - ink.centerX(), (subline * s).toFloat() - ink.centerY(), paint)
 
         // the fine lines either side, fading outward, their arrowheads pointing in to it
-        paint.clearShadowLayer()
         canvas.scale(s, s)                      // points from here
         val half = ink.width() / 2.0 / s
         val inner = half + composition.lineInner

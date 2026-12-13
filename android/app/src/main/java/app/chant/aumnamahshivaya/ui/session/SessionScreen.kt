@@ -2,12 +2,16 @@ package app.chant.aumnamahshivaya.ui.session
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,12 +80,10 @@ import kotlinx.coroutines.delay
 private typealias Style = Tokens.Typography.Session
 private typealias Emphasis = Tokens.Emphasis.Session
 private typealias Metrics = Tokens.Layout.Session
-// TODO: [tokens] The session's four fades (Motion.paused, still, controls, notice) now share one value, 0.8 s: fold them
-//  into one key in shared/theme/tokens.json (`fade`) once iOS's SessionView reads it, on both platforms.
 private typealias Motion = Tokens.Motion.Session
 
-private fun sessionFade(mode: Mode, duration: Double) =
-    if (mode == Mode.VISUALS) easeInOut<Float>(duration) else snap<Float>()
+private fun sessionFade(animated: Boolean, duration: Double = Motion.fade) =
+    if (animated) easeInOut<Float>(duration) else snap<Float>()
 
 /**
  * The controls after a tap: hidden, or shown until a moment (`System.nanoTime`; each touch sets it a few seconds on;
@@ -168,10 +166,11 @@ internal fun SessionScreen(
     // read here only as it changes, so the screen around the overlay isn't composed again at each of its steps
     val mode by remember(controls, elapsed) { derivedStateOf { controls.display(at = elapsed.value).mode } }
     val picture by remember(controls, elapsed) { derivedStateOf { controls.display(at = elapsed.value).picture } }
-    val veil by animateFloatAsState(
-        if (playback == Playback.PAUSED) Tokens.Color.Veil.paused.toFloat() else 0f,
-        sessionFade(mode, Motion.paused), label = "veil",
-    )
+    val animated = picture == SessionDisplay.Picture.CHANT
+    val transport = updateTransition(playback, label = "playback")
+    val veil by transport.animateFloat(transitionSpec = { sessionFade(animated) }, label = "veil") {
+        if (it == Playback.PAUSED) Tokens.Color.Veil.paused.toFloat() else 0f
+    }
 
     // TalkBack's way to the screen's tap, so the hidden controls (and with them Pause and End & Return) can be reached
     BoxWithConstraints(
@@ -198,7 +197,7 @@ internal fun SessionScreen(
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color.Black))
 
         Overlay(
-            run, phase, elapsed, controls, mode, controlsShown, maxWidth, maxHeight,
+            run, phase, elapsed, controls, mode, animated, controlsShown, transport, maxWidth, maxHeight,
             showControls = ::showControls, hideControls = { shownControls = Controls.Hidden }, tap = ::tap,
         )
     }
@@ -208,7 +207,7 @@ internal fun SessionScreen(
  * Over the sky (iOS: the overlay's TimelineView): while it plays or is paused, the count and its controls at the bottom,
  * and the settling notice. It reads the session's time at its 0.25 s steps (`elapsed`), not at the display's rate.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 private fun Overlay(
     run: ChantSession.Run,
@@ -216,7 +215,9 @@ private fun Overlay(
     elapsed: State<Double>,
     controls: ChantControls,
     mode: Mode,
+    animated: Boolean,
     controlsShown: Boolean,
+    transport: Transition<Playback>,
     width: Dp,
     height: Dp,
     showControls: () -> Unit,
@@ -232,10 +233,10 @@ private fun Overlay(
     val notice = playback == Playback.PLAYING && settling
     // its fade read only as it is drawn, so the overlay isn't composed again at each of its frames
     val noticeShown = remember { Animatable(0f) }
-    LaunchedEffect(notice, mode) { noticeShown.animateTo(if (notice) 1f else 0f, sessionFade(mode, Motion.notice)) }
-    val bottomInset = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    LaunchedEffect(notice, animated) { noticeShown.animateTo(if (notice) 1f else 0f, sessionFade(animated)) }
+    val bottomInset = Stage.bottomInset()
 
-    Crossfade(playback, Modifier.fillMaxSize(), sessionFade(mode, Motion.paused), label = "playback") { shown ->
+    transport.Crossfade(Modifier.fillMaxSize(), animationSpec = sessionFade(animated)) { shown ->
         Box(
             Modifier.fillMaxSize().padding(bottom = bottomInset + Metrics.bottom.dp),
             contentAlignment = Alignment.BottomCenter,
@@ -245,12 +246,12 @@ private fun Overlay(
                     InkText(
                         "PAUSED", Style.paused, ink.accent(Tokens.Emphasis.Accent.secondary),
                         Modifier.position {
-                            with(density) { Offset(width.toPx() / 2, Stage.y(0.16, height).toPx()) }
+                            with(density) { Offset(width.toPx() / 2, Stage.y(Metrics.pausedTitleY, height).toPx()) }
                         },
                     )
-                    Paused(run, elapsed, (phase as? Phase.Paused)?.failure, controls, showControls, mode)
+                    Paused(run, elapsed, (phase as? Phase.Paused)?.failure, controls, showControls, animated)
                 }
-                Playback.PLAYING -> Playing(run, elapsed, mode, controls, controlsShown, showControls, hideControls, tap)
+                Playback.PLAYING -> Playing(run, elapsed, mode, animated, controls, controlsShown, showControls, hideControls, tap)
             }
         }
     }
@@ -266,7 +267,7 @@ private fun Overlay(
 }
 
 /**
- * While it plays: the count, always (and in stillness the time left too); after a tap, pause in the middle, the choices
+ * While it plays: the count and time left stay visible. After a tap, pause in the middle and the choices
  * beneath it: stillness, or in stillness the visuals and dimming. Dimmed, all of it fades nearly away. Hidden, the
  * controls take no taps of their own: a tap where they stand is the screen's (`tap`). Only the count and the time left
  * read the time (`elapsed`).
@@ -276,6 +277,7 @@ private fun Playing(
     run: ChantSession.Run,
     elapsed: State<Double>,
     mode: Mode,
+    animated: Boolean,
     controls: ChantControls,
     controlsShown: Boolean,
     showControls: () -> Unit,
@@ -285,10 +287,9 @@ private fun Playing(
     val still = mode != Mode.VISUALS
     val dimmed by animateFloatAsState(
         if (mode == Mode.DIMMED) Emphasis.dimmedControls.toFloat() else 1f,
-        sessionFade(mode, SessionDisplay.dimFade), label = "dimmed",
+        sessionFade(animated, SessionDisplay.dimFade), label = "dimmed",
     )
-    val shown by animateFloatAsState(if (controlsShown) 1f else 0f, sessionFade(mode, Motion.controls), label = "controls")
-    val stillShown by animateFloatAsState(if (still) 1f else 0f, sessionFade(mode, Motion.still), label = "still")
+    val shown by animateFloatAsState(if (controlsShown) 1f else 0f, sessionFade(animated), label = "controls")
     fun whenShown(action: () -> Unit): () -> Unit = { if (controlsShown) action() else tap() }
 
     Column(Modifier.graphicsLayer { alpha = dimmed }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -303,7 +304,7 @@ private fun Playing(
             RoundButton(ChantIcon.Symbol.PAUSE, Metrics.pauseSize, whenShown { controls.pause(run.id) })
             AnimatedContent(
                 still,
-                transitionSpec = { fadeIn(sessionFade(mode, Motion.still)) togetherWith fadeOut(sessionFade(mode, Motion.still)) },
+                transitionSpec = { fadeIn(sessionFade(animated)) togetherWith fadeOut(sessionFade(animated)) },
                 contentAlignment = Alignment.Center,
                 label = "choices",
             ) { still ->
@@ -331,21 +332,21 @@ private fun Playing(
                 }
             }
         }
-        Count(run, elapsed, mode)
-        TimeLeft(run, elapsed, Modifier.graphicsLayer { alpha = maxOf(shown, stillShown) })
+        Count(run, elapsed, animated)
+        TimeLeft(run, elapsed)
     }
 }
 
 /** The count so far, and the plan's total (CountLabel), composed again only as the count grows. */
 @Composable
-private fun Count(run: ChantSession.Run, elapsed: State<Double>, mode: Mode, modifier: Modifier = Modifier) {
+private fun Count(run: ChantSession.Run, elapsed: State<Double>, animated: Boolean, modifier: Modifier = Modifier) {
     val recited by remember(run) { derivedStateOf { run.recited(at = elapsed.value) } }
-    CountLabel(recited, run.limit?.count, modifier, animated = mode == Mode.VISUALS)
+    CountLabel(recited, run.limit?.count, modifier, animated = animated)
 }
 
 /** Beneath the count: the time left, or that it plays on; composed again only as its words change. */
 @Composable
-private fun TimeLeft(run: ChantSession.Run, elapsed: State<Double>, modifier: Modifier = Modifier) {
+private fun TimeLeft(run: ChantSession.Run, elapsed: State<Double>) {
     val words by remember(run) {
         derivedStateOf {
             run.limit?.let { formatMinutes((it.endTime - elapsed.value).coerceAtLeast(0.0)) + " remaining" } ?: "looping"
@@ -353,7 +354,7 @@ private fun TimeLeft(run: ChantSession.Run, elapsed: State<Double>, modifier: Mo
     }
     InkText(
         words, Tokens.Typography.soft, LocalInk.current.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()),
-        modifier.padding(top = Metrics.timeLeftTop.dp),
+        Modifier.padding(top = Metrics.timeLeftTop.dp),
     )
 }
 
@@ -368,7 +369,7 @@ private fun Paused(
     failure: PlaybackFailure?,
     controls: ChantControls,
     showControls: () -> Unit,
-    mode: Mode,
+    animated: Boolean,
 ) {
     val ink = LocalInk.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -379,7 +380,7 @@ private fun Paused(
                 showControls()
             },
         )
-        Count(run, elapsed, mode, Modifier.padding(top = Metrics.countTop.dp))
+        Count(run, elapsed, animated, Modifier.padding(top = Metrics.countTop.dp))
         TimeLeft(run, elapsed)
         CapsuleButton(
             "END & RETURN",
@@ -443,7 +444,7 @@ private fun Sky(run: ChantSession.Run, playback: Playback, mode: Mode, picture: 
             // read as the veil is drawn, so the dim fade composes nothing
             val veil = animateFloatAsState(
                 if (mode == Mode.DIMMED) Tokens.Color.Veil.shivaDimmed.toFloat() else 0f,
-                sessionFade(mode, SessionDisplay.dimFade),
+                sessionFade(picture == SessionDisplay.Picture.CHANT, SessionDisplay.dimFade),
                 label = "shivaVeil",
             )
             val opening = picture == SessionDisplay.Picture.OPENING

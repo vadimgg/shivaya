@@ -36,7 +36,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.theme.Color as TokenColor
@@ -45,6 +44,7 @@ import app.chant.aumnamahshivaya.theme.InkPalette
 import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.TextStyle
 import app.chant.aumnamahshivaya.theme.Tokens
+import app.chant.aumnamahshivaya.theme.inkTracking
 import app.chant.aumnamahshivaya.ui.components.LaidOutText
 import kotlin.math.PI
 import kotlin.math.sin
@@ -88,7 +88,7 @@ internal fun MantraTitle(
         Box {
             BasicText(
                 chant.latin,
-                Modifier.drawWithContent {
+                Modifier.inkTracking(name).drawWithContent {
                     val text = nameText.layout ?: return@drawWithContent
                     val shadow = Shadow(tone.accent(Tokens.Emphasis.glow + 0.25 * sin(PI * gather())), Offset.Zero, glow)
                     drawText(text, brush = tone.lightToAccent, shadow = shadow)
@@ -114,6 +114,7 @@ internal fun MantraTitle(
             chant.devanagari,
             Modifier
                 .padding(top = Tokens.Layout.Setup.mantraSpacing.dp)
+                .inkTracking(devanagari)
                 .drawWithContent {
                     val text = devanagariText.layout ?: return@drawWithContent
                     val p = pour()
@@ -182,7 +183,7 @@ internal fun LightBand(
         // the halo beneath the band, as the lettering's size
         if (blurs) Spacer(Modifier.matchParentSize().blur(4.dp, BlurredEdgeTreatment.Unbounded).band())
         BasicText(
-            text, Modifier.band(), Ink.style(style).copy(textAlign = TextAlign.Center),
+            text, Modifier.inkTracking(style).band(), Ink.style(style).copy(textAlign = TextAlign.Center),
             onTextLayout = { laidOut.layout = it },
         )
     }

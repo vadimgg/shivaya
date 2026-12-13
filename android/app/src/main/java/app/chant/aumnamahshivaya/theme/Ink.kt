@@ -1,10 +1,12 @@
 package app.chant.aumnamahshivaya.theme
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +65,11 @@ internal object Ink {
 internal val LocalInk = staticCompositionLocalOf { InkPalette.of(Chant.AUM_NAMAH_SHIVAYA) }
 
 
+/** SwiftUI includes the last character's tracking in the text's layout width. */
+@Composable
+internal fun Modifier.inkTracking(style: TextStyle): Modifier =
+    if (style.tracking > 0) padding(end = with(LocalDensity.current) { style.tracking.sp.toDp() }) else this
+
 /**
  * Text in a theme style and a tone (iOS: `Text(…).ink(style).foregroundStyle(…)`), centred as the screens set it, or
  * aligned as `align` says (Settings' rows).
@@ -75,7 +82,7 @@ internal fun InkText(
     modifier: Modifier = Modifier,
     align: TextAlign = TextAlign.Center,
 ) {
-    BasicText(text, modifier, Ink.style(style).copy(color = color, textAlign = align))
+    BasicText(text, modifier.inkTracking(style), Ink.style(style).copy(color = color, textAlign = align))
 }
 
 /** InkText, its tone read as it is drawn (lettering in the light passing), so a change of tone composes nothing. */
@@ -87,7 +94,7 @@ internal fun InkText(
     modifier: Modifier = Modifier,
     align: TextAlign = TextAlign.Center,
 ) {
-    BasicText(text, modifier, Ink.style(style).copy(textAlign = align), color = { color() })
+    BasicText(text, modifier.inkTracking(style), Ink.style(style).copy(textAlign = align), color = { color() })
 }
 
 /** A length in whole minutes, as iOS's formatMinutes: "under a minute", "25 min", "1 h 40 min". */

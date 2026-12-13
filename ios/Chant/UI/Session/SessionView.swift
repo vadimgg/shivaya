@@ -22,16 +22,19 @@ struct SessionView: View {
 
     private var controlsShown: Bool { controls != .hidden }
     private var dimmed: Bool { session.displayChoice == .dimmed }
+    private var fades: Bool { run.visuals != .off || session.display(at: session.elapsed).picture == .chant }
+    private var fade: Animation? { fades ? .easeInOut(duration: Motion.fade) : nil }
+    private var dimFade: Animation? { fades ? .easeInOut(duration: SessionDisplay.dimFade) : nil }
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 sky
-                if run.chant == .shivaShiva {
-                    ShivaLyrics(timeline: run.timeline, playback: session.playback) {
-                        let t = session.elapsed
-                        return (t, session.display(at: t).dim)
-                    }
+                switch run.chant {
+                case .aumNamahShivaya:
+                    AumLyrics(timeline: run.timeline, playback: session.playback, sample: lyricSample)
+                case .shivaShiva:
+                    ShivaLyrics(timeline: run.timeline, playback: session.playback, sample: lyricSample)
                 }
 
                 // paused: the painting holds still where it was, a little dimmed
@@ -54,6 +57,13 @@ struct SessionView: View {
                             }
                         }
                         .padding(.bottom, Metrics.bottom)
+                        if session.playback == .paused {
+                            Text("PAUSED")
+                                .ink(Style.paused)
+                                .foregroundStyle(ink.accent(Tokens.Emphasis.Accent.secondary))
+                                .position(x: geo.size.width / 2, y: Stage.y(Metrics.pausedTitleY, in: geo))
+                                .transition(.opacity)
+                        }
                         if notice {
                             Text("settling into stillness  ·  tap to keep the visuals")
                                 .ink(Tokens.Typography.caption)
@@ -62,7 +72,7 @@ struct SessionView: View {
                                 .transition(.opacity)
                         }
                     }
-                    .animation(.easeInOut(duration: Motion.notice), value: notice)
+                    .animation(fade, value: notice)
                 }
             }
         }
@@ -73,8 +83,8 @@ struct SessionView: View {
             if display.mode == .dimmed { session.choose(.stillness); return }       // a tap brightens it again
             if display.notice == .settling { session.choose(.visuals) } else { toggleControls() }
         }
-        .animation(.easeInOut(duration: Motion.paused), value: session.playback)
-        .animation(.easeInOut(duration: Motion.controls), value: controlsShown)
+        .animation(fade, value: session.playback)
+        .animation(fade, value: controlsShown)
         .task(id: controls) { await hideControlsWhenDue() }
         #if DEBUG
         .onAppear {                                       // debug: `-controls` shows them, `-dim` dims at once
@@ -83,6 +93,12 @@ struct SessionView: View {
             if launch.has(.dim) { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { session.choose(.dimmed) } }
         }
         #endif
+    }
+
+    private func lyricSample() -> LyricSample {
+        let t = session.elapsed
+        let display = session.display(at: t)
+        return LyricSample(time: t, dim: display.dim, animated: display.mode == .visuals)
     }
 
     /// Aum Namah Shivaya's painting, its light following the voice; or Shiva Shiva's picture: Kailash beneath the
@@ -100,7 +116,7 @@ struct SessionView: View {
                     display.picture == .chant || display.stillness < 1 ? .chant : .opening
                 let level = picture == .chant && display.stillness < 1 ? session.sampleLevel() : 0
                 return KindleLight(run.timeline, t: t, level: level, quiet: display.stillness, dim: display.dim,
-                                   picture: picture)
+                                   picture: picture, showWords: false)
             }
             .ignoresSafeArea()
         case .shivaShiva:
@@ -111,11 +127,11 @@ struct SessionView: View {
                 let light = kailash.light(at: artworkTime, stormAmount: 1 - display.stillness)
                 return .init(life: session.playback == .paused ? 0 : 1 - display.stillness, light: light)
             }
-            .animation(.easeInOut(duration: SessionDisplay.dimFade), value: dimmed)
+            .animation(dimFade, value: dimmed)
         }
     }
 
-    /// While it plays: the count, always (and in stillness the time left too); after a tap, pause in the middle, the
+    /// While it plays: the count and time left stay visible. After a tap, pause in the middle and the
     /// choices beneath it: stillness, or in stillness the visuals and dimming. Dimmed, all of it fades nearly away.
     private func playing(_ t: Double, _ display: SessionDisplay.Sample) -> some View {
         let still = display.mode != .visuals
@@ -140,13 +156,12 @@ struct SessionView: View {
             .opacity(controlsShown ? 1 : 0)
             .allowsHitTesting(controlsShown)
             .padding(.bottom, Metrics.controlsBottom)
-            CountLabel(count: run.recited(at: t), target: limit?.count)
+            CountLabel(count: run.recited(at: t), target: limit?.count, animated: fades)
             timeLeft(t)
-                .opacity(controlsShown || still ? 1 : 0)
         }
         .opacity(dimmed ? Emphasis.dimmedControls : 1)
-        .animation(.easeInOut(duration: SessionDisplay.dimFade), value: dimmed)
-        .animation(.easeInOut(duration: Motion.still), value: still)
+        .animation(dimFade, value: dimmed)
+        .animation(fade, value: still)
         .transition(.opacity)
     }
 
@@ -161,15 +176,11 @@ struct SessionView: View {
     /// Paused: resume, or end the session and go back to the start; where the chant stands, as while it plays.
     private func paused(_ t: Double) -> some View {
         VStack(spacing: 0) {
-            Text("PAUSED")
-                .ink(Style.paused)
-                .foregroundStyle(ink.accent(Tokens.Emphasis.Accent.secondary))
             RoundButton(symbol: .play, size: Metrics.playSize) {
                 session.resume()
                 showControls()
             }
-                .padding(.top, Metrics.playTop)
-            CountLabel(count: run.recited(at: t), target: run.limit?.count)
+                CountLabel(count: run.recited(at: t), target: run.limit?.count, animated: fades)
                 .padding(.top, Metrics.countTop)
             timeLeft(t)
             Button { session.stop() } label: {
@@ -215,5 +226,51 @@ private struct RoundButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(symbol == .play ? "Resume" : "Pause")
+    }
+}
+
+/// Aum's Roman and Devanagari words rise and fade on the recording's cue, using the atlas's shared layout.
+private struct AumLyrics: View {
+    let timeline: ChantTimeline
+    let playback: Playback
+    let sample: () -> LyricSample
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var artwork: [CGImage?] = []
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = geo.size.width / MantraAtlas.screenWidth
+            let slot = MantraAtlas.slot
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: playback == .paused || scenePhase != .active)) { _ in
+                let now = sample()
+                if let cycle = timeline.cycle(at: now.time), now.time < cycle.voiceEnd {
+                    let (word, start, end) = cue(at: now.time, in: cycle)
+                    if artwork.indices.contains(word), let image = artwork[word] {
+                        let duration = end - start
+                        let progress = min(max((now.time - start) / duration, 0), 1)
+                        let fadeIn = min(Motion.wordFadeIn, 0.45 * duration)
+                        let fadeOut = min(Motion.wordFadeOut, 0.45 * duration)
+                        let opacity = now.animated
+                            ? smoothstep(start, start + fadeIn, now.time) * (1 - smoothstep(end - fadeOut, end, now.time)) : 1
+                        let rise = Tokens.Mantra.riseFrom + (Tokens.Mantra.riseTo - Tokens.Mantra.riseFrom) * progress
+                        Image(decorative: image, scale: 2)
+                            .resizable()
+                            .frame(width: slot.width * scale, height: slot.height * scale)
+                            .position(x: geo.size.width / 2, y: Stage.y(Stage.sessionWordY, in: geo)
+                                + (slot.height / 2 - MantraAtlas.baseline + (now.animated ? rise : 0)) * scale)
+                            .opacity(opacity * (1 - 0.92 * now.dim))
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task { artwork = await Task.detached(priority: .userInitiated) { MantraAtlas.goldArtwork }.value }
+    }
+
+    private func cue(at time: Double, in cycle: ChantTimeline.Cycle) -> (Int, Double, Double) {
+        if time < cycle.namah { return (0, cycle.aum, cycle.namah) }
+        if time < cycle.shivaya { return (1, cycle.namah, cycle.shivaya) }
+        return (2, cycle.shivaya, cycle.voiceEnd)
     }
 }

@@ -96,8 +96,7 @@ private typealias Emphasis = Tokens.Emphasis.Settings
 private typealias Metrics = Tokens.Layout.Settings
 
 /**
- * The settings layer over the start screen: let go while hidden, shown, or closing (its lines going) until it is let
- * go a moment later (SettingsMotion.closed).
+ * The settings layer over the start screen: hidden, shown, or closing until its lines finish going (SettingsMotion.closed).
  */
 internal enum class SettingsOverlay : ClosingOverlay<SettingsOverlay> {
     HIDDEN, SHOWN, CLOSING;
@@ -126,7 +125,7 @@ internal fun SettingsScreen(
     setup: ChantSession.Phase.Setup,
     controls: ChantControls,
     reminder: ChantReminder,
-    /** Shown or closing: its lines come and go one after another (SettingsMotion). */
+    /** Its lines come and go one after another (SettingsMotion). */
     overlay: SettingsOverlay,
     titleTop: Dp,
     footerHeight: Dp,
@@ -143,6 +142,8 @@ internal fun SettingsScreen(
         titleFocus.requestFocus()
     }
     val taps = if (overlay == SettingsOverlay.SHOWN) Taps.TAKEN else Taps.PASSED
+    val scroll = rememberScrollState()
+    LaunchedEffect(overlay) { if (overlay == SettingsOverlay.HIDDEN) scroll.scrollTo(0) }
     // a tick as the visuals change, as iOS's `.sensoryFeedback(.selection, trigger: preferences.visuals)`
     SensoryFeedback(setup.visuals, Feedback.SELECTION)
     /** The menu whose choices are open, if one is (iOS: menu). */
@@ -172,13 +173,13 @@ internal fun SettingsScreen(
                 .padding(top = titleTop, bottom = Metrics.titleBottom.dp)
                 .settingsLine(way, Line.NAME.ordinal, spread = 0.08f)
                 .focusRequester(titleFocus)
-                .focusable(),
+                .focusable(enabled = taps == Taps.TAKEN),
         )
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState(), enabled = taps == Taps.TAKEN),
+                .verticalScroll(scroll, enabled = taps == Taps.TAKEN),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // padded, then capped, as iOS's `.frame(maxWidth: 420).padding(.horizontal, 30)`

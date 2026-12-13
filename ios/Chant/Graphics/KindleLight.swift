@@ -58,15 +58,14 @@ struct KindleLight {
     /// "Aum" (each gathers as it is sung), the drop from when it sets off (`fallTime` before), the picture's own
     /// clocks from a little before that (in the darkness), and its light from the recitation sounding now.
     init(_ timeline: ChantTimeline, t: Double, level: Double, quiet: Double = 0, dim: Double = 0,
-         picture: Picture = .chant) {
+         picture: Picture = .chant, showWords: Bool = true) {
         self.init()
         clock = t
         self.quiet = quiet
         self.dim = dim
         /// The recitation begun `lead` seconds from now (−1 before the first).
         func recitation(ahead lead: Double) -> Int { timeline.started(at: t + lead) - 1 }
-        let wordsRecitation = recitation(ahead: 0.3)
-        if let cue = timeline.cycle(at: wordsRecitation) { words = Self.words(cue, t: t) }
+        if showWords, let cue = timeline.cycle(at: recitation(ahead: 0.3)) { words = Self.words(cue, t: t) }
         guard picture == .chant else {
             quietRim = 0.8
             return

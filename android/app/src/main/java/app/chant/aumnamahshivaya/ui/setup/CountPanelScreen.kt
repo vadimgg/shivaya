@@ -326,7 +326,10 @@ private fun PanelRow(
 
     val others = unfolding && draft == null
     val takesTaps = !gone && (chosen || others)
-    val shownDials = (setDraft ?: lastDraft).takeIf { dials > 0 }
+    // Keep both views while they cross-fade, but read intermediate opacity only in their drawing layers.
+    val numberVisible by remember { derivedStateOf { dials < 1 } }
+    val dialsVisible by remember { derivedStateOf { dials > 0 } }
+    val shownDials = (setDraft ?: lastDraft).takeIf { dialsVisible }
     Box(
         Modifier
             .position(center)
@@ -363,7 +366,7 @@ private fun PanelRow(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (dials < 1) CountNumeral(choice.text, Modifier.graphicsLayer { alpha = 1 - dials })
+        if (numberVisible) CountNumeral(choice.text, Modifier.graphicsLayer { alpha = 1 - dials })
         if (shownDials != null) DigitDials(shownDials, setDial, Modifier.graphicsLayer { alpha = dials })
     }
 }

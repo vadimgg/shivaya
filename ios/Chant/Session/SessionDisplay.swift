@@ -67,6 +67,7 @@ final class SessionDisplay {
         if let choice {
             let still: Double = choice.mode == .visuals ? 0 : 1
             let dim: Double = choice.mode == .dimmed ? 1 : 0
+            if picture == .opening { return Sample(mode: choice.mode, stillness: still, dim: dim, picture: picture) }
             return Sample(mode: choice.mode,
                           stillness: Self.ease(choice.from.stillness, to: still, from: choice.at, over: Self.stillnessFade, at: t),
                           dim: Self.ease(choice.from.dim, to: dim, from: choice.at, over: Self.dimFade, at: t),

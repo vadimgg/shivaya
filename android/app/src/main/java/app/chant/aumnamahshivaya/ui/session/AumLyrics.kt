@@ -24,6 +24,7 @@ import app.chant.aumnamahshivaya.chant.ChantTimeline
 import app.chant.aumnamahshivaya.graphics.MantraAtlas
 import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.theme.Stage
+import app.chant.aumnamahshivaya.theme.Tokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -64,7 +65,8 @@ internal fun AumLyrics(timeline: ChantTimeline, playback: Playback, sample: () -
                     val progress = ((now.time - lyric.start) / (lyric.end - lyric.start)).coerceIn(0.0, 1.0)
                     val dimmed = 1 - 0.92 * now.dim
                     alpha = (dimmed * if (now.animated) lyric.opacity(now.time) else 1.0).toFloat()
-                    translationY = if (now.animated) ((12 - 22 * progress) * scale).dp.toPx() else 0f
+                    val rise = Tokens.Mantra.riseFrom + (Tokens.Mantra.riseTo - Tokens.Mantra.riseFrom) * progress
+                    translationY = if (now.animated) (rise * scale).dp.toPx() else 0f
                 },
         )
     }
@@ -72,8 +74,8 @@ internal fun AumLyrics(timeline: ChantTimeline, playback: Playback, sample: () -
 
 internal data class AumLyricCue(val word: MantraAtlas.Word, val start: Double, val end: Double) {
     fun opacity(at: Double): Double {
-        val fadeIn = minOf(0.24, 0.45 * (end - start))
-        val fadeOut = minOf(0.30, 0.45 * (end - start))
+        val fadeIn = minOf(Tokens.Motion.Session.wordFadeIn, 0.45 * (end - start))
+        val fadeOut = minOf(Tokens.Motion.Session.wordFadeOut, 0.45 * (end - start))
         return smoothstep(start, start + fadeIn, at) * (1 - smoothstep(end - fadeOut, end, at))
     }
 }

@@ -40,6 +40,12 @@ internal object Tokens {
             val glint = TokenRGB(0.93, 0.96, 1.0)
             val ring = TokenRGB(0.8, 0.88, 1.0)
         }
+        object AumLyric {
+            val top = TokenRGB(1.0, 0.937255, 0.807843)
+            val bottom = TokenRGB(0.964706, 0.737255, 0.486275)
+            val subtitle = TokenRGB(1.0, 0.811765, 0.54902)
+            val halo = TokenRGB(1.0, 0.75, 0.43)
+        }
         val dropThread = TokenRGB(1.0, 0.93, 0.8)
         val blizzardStreak = TokenRGB(0.7, 0.82, 0.96)
         object Veil {
@@ -178,10 +184,9 @@ internal object Tokens {
             const val shinePasses = 0.9
         }
         object Session {
-            const val notice = 0.8
-            const val paused = 0.8
-            const val controls = 0.8
-            const val still = 0.8
+            const val fade = 0.8
+            const val wordFadeIn = 0.24
+            const val wordFadeOut = 0.3
             const val count = 1.2
             const val controlsShown = 4.0
             const val stillnessFade = 2.5
@@ -192,6 +197,7 @@ internal object Tokens {
         object Stage {
             const val kindleY = 0.46
             const val sessionWordY = 0.6
+            const val footerInset = 34.0
         }
         object Setup {
             const val titleY = 0.085
@@ -231,13 +237,13 @@ internal object Tokens {
         }
         object Session {
             const val noticeY = 0.79
+            const val pausedTitleY = 0.16
             const val bottom = 14.0
             const val controlsSpacing = 16.0
             const val controlsBottom = 22.0
             const val wordSpacing = 4.0
             const val pauseSize = 54.0
             const val playSize = 66.0
-            const val playTop = 16.0
             const val countTop = 14.0
             const val timeLeftTop = 4.0
             const val endTop = 22.0
@@ -298,6 +304,10 @@ internal object Tokens {
         const val closeGain = 1.6
         const val wideGlow = 9.0
         const val wideGain = 3.0
+        const val goldCloseBloom = 0.30
+        const val goldWideBloom = 0.32
+        const val riseFrom = 12.0
+        const val riseTo = -10.0
         const val wordSpecks = 1400.0
         const val devanagariSpecks = 500.0
     }

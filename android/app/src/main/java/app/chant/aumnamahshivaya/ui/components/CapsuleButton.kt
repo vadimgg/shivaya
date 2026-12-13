@@ -23,7 +23,6 @@ import app.chant.aumnamahshivaya.theme.InkText
 import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.TextStyle
 import app.chant.aumnamahshivaya.theme.Tokens
-import kotlin.math.ceil
 
 /**
  * A quiet capsule button, as iOS's CapsuleButtonStyle: carved capitals in the accent within a fine outline of it. Its
@@ -93,14 +92,14 @@ internal fun Modifier.capsuleFace(look: CapsuleButtonStyle, paint: () -> Capsule
 
 /**
  * The capsule's fill beneath the words and its outline over them, as Modifier.background and Modifier.border draw them
- * (the outline a whole number of px wide, at most half the capsule's height, inside its bounds), read as they are drawn.
+ * (the outline is drawn at its fractional width, inside the capsule), read as they are drawn.
  */
 private fun Modifier.outlined(paint: () -> CapsuleButtonStyle): Modifier = drawWithContent {
     val look = paint()
     val outline = Capsule.createOutline(size, layoutDirection, this)
     drawOutline(outline, look.fill)
     drawContent()
-    val stroke = minOf(ceil(look.lineWidth.dp.toPx()), ceil(size.minDimension / 2))
+    val stroke = minOf(look.lineWidth.dp.toPx(), size.minDimension / 2)
     if (size.minDimension <= 0f) return@drawWithContent
     if (stroke * 2 > size.minDimension) {
         drawOutline(outline, look.outline)

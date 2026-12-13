@@ -41,6 +41,12 @@ enum Tokens {
             static let glint = TokenRGB(red: 0.93, green: 0.96, blue: 1.0)
             static let ring = TokenRGB(red: 0.8, green: 0.88, blue: 1.0)
         }
+        enum AumLyric {
+            static let top = TokenRGB(red: 1, green: 0.937255, blue: 0.807843)
+            static let bottom = TokenRGB(red: 0.964706, green: 0.737255, blue: 0.486275)
+            static let subtitle = TokenRGB(red: 1, green: 0.811765, blue: 0.54902)
+            static let halo = TokenRGB(red: 1, green: 0.75, blue: 0.43)
+        }
         static let dropThread = TokenRGB(red: 1, green: 0.93, blue: 0.8)
         static let blizzardStreak = TokenRGB(red: 0.7, green: 0.82, blue: 0.96)
         enum Veil {
@@ -179,10 +185,9 @@ enum Tokens {
             static let shinePasses: Double = 0.9
         }
         enum Session {
-            static let notice: Double = 0.8
-            static let paused: Double = 0.8
-            static let controls: Double = 0.8
-            static let still: Double = 0.8
+            static let fade: Double = 0.8
+            static let wordFadeIn: Double = 0.24
+            static let wordFadeOut: Double = 0.3
             static let count: Double = 1.2
             static let controlsShown: Double = 4
             static let stillnessFade: Double = 2.5
@@ -193,6 +198,7 @@ enum Tokens {
         enum Stage {
             static let kindleY: Double = 0.46
             static let sessionWordY: Double = 0.6
+            static let footerInset: Double = 34
         }
         enum Setup {
             static let titleY: Double = 0.085
@@ -232,13 +238,13 @@ enum Tokens {
         }
         enum Session {
             static let noticeY: Double = 0.79
+            static let pausedTitleY: Double = 0.16
             static let bottom: Double = 14
             static let controlsSpacing: Double = 16
             static let controlsBottom: Double = 22
             static let wordSpacing: Double = 4
             static let pauseSize: Double = 54
             static let playSize: Double = 66
-            static let playTop: Double = 16
             static let countTop: Double = 14
             static let timeLeftTop: Double = 4
             static let endTop: Double = 22
@@ -299,6 +305,10 @@ enum Tokens {
         static let closeGain: Double = 1.6
         static let wideGlow: Double = 9
         static let wideGain: Double = 3.0
+        static let goldCloseBloom: Double = 0.30
+        static let goldWideBloom: Double = 0.32
+        static let riseFrom: Double = 12
+        static let riseTo: Double = -10
         static let wordSpecks: Double = 1400
         static let devanagariSpecks: Double = 500
     }

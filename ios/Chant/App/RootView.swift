@@ -20,7 +20,8 @@ struct RootView: View {
                             returnHome: session.returnHome).transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: Tokens.Motion.screenFade), value: session.screen.kind)
+        .animation(session.preferences.visuals == .off ? nil : .easeInOut(duration: Tokens.Motion.screenFade),
+                   value: session.screen.kind)
         .alert("Playback Error", isPresented: Binding(
             get: { session.playbackFailure != nil },
             set: { if !$0 { session.playbackFailure = nil } }
