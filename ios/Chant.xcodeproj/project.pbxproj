@@ -1,0 +1,789 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXAggregateTarget section */
+		C0DE00000000000000000080 /* Generated */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = C0DE00000000000000000083 /* Build configuration list for PBXAggregateTarget "Generated" */;
+			buildPhases = (
+				C0DE00000000000000000081 /* Theme tokens */,
+				C0DE00000000000000000082 /* Shader constants */,
+			);
+			dependencies = (
+			);
+			name = Generated;
+			productName = Generated;
+		};
+/* End PBXAggregateTarget section */
+
+/* Begin PBXBuildFile section */
+		C0DE00000000000000000050 /* chant-loop.flac in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000040 /* chant-loop.flac */; };
+		C0DE00000000000000000051 /* chant-loop.json in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000041 /* chant-loop.json */; };
+		C0DE00000000000000000052 /* shiva-loop.flac in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000042 /* shiva-loop.flac */; };
+		C0DE00000000000000000053 /* shiva-loop.json in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000043 /* shiva-loop.json */; };
+		C0DE00000000000000000054 /* awaken-rest.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000044 /* awaken-rest.png */; };
+		C0DE00000000000000000057 /* awaken-0.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000047 /* awaken-0.png */; };
+		C0DE00000000000000000058 /* awaken-1.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000048 /* awaken-1.png */; };
+		C0DE00000000000000000059 /* awaken-2.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000049 /* awaken-2.png */; };
+		C0DE0000000000000000005A /* awaken-3.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000004A /* awaken-3.png */; };
+		C0DE0000000000000000005B /* awaken-4.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000004B /* awaken-4.png */; };
+		C0DE0000000000000000005C /* awaken-map.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000004C /* awaken-map.png */; };
+		C0DE0000000000000000005D /* awaken-marks.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE0000000000000000004D /* awaken-marks.png */; };
+		C0DE000000000000000000C0 /* kailash-sky.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B0 /* kailash-sky.png */; };
+		C0DE000000000000000000C1 /* kailash-stars.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B1 /* kailash-stars.png */; };
+		C0DE000000000000000000C2 /* kailash-mountain.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B2 /* kailash-mountain.png */; };
+		C0DE000000000000000000C3 /* kailash-halo.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B3 /* kailash-halo.png */; };
+		C0DE000000000000000000C4 /* kailash-mist.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B4 /* kailash-mist.png */; };
+		C0DE000000000000000000C5 /* kailash-shiva.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B5 /* kailash-shiva.png */; };
+		C0DE000000000000000000C6 /* kailash-shiva2.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B6 /* kailash-shiva2.png */; };
+		C0DE000000000000000000C7 /* kailash-shiva3.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B7 /* kailash-shiva3.png */; };
+		C0DE000000000000000000C8 /* kailash-snow-ridges.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B8 /* kailash-snow-ridges.png */; };
+		C0DE000000000000000000C9 /* kailash-storm.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000B9 /* kailash-storm.png */; };
+		C0DE000000000000000000CA /* kailash-storm-chroma.png in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000BA /* kailash-storm-chroma.png */; };
+		C0DE000000000000000000CB /* kailash-blizzard.mov in Resources */ = {isa = PBXBuildFile; fileRef = C0DE000000000000000000BB /* kailash-blizzard.mov */; };
+		C0DE00000000000000000055 /* kailash.json in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000045 /* kailash.json */; };
+		C0DE00000000000000000056 /* aum.json in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000046 /* aum.json */; };
+		C0DE00000000000000000060 /* ChantActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000061 /* ChantActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0DE000000000000000000A0 /* Cinzel-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000090 /* Cinzel-Regular.ttf */; };
+		C0DE000000000000000000A1 /* CormorantGaramond-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000091 /* CormorantGaramond-Medium.ttf */; };
+		C0DE000000000000000000A2 /* CormorantGaramond-MediumItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000092 /* CormorantGaramond-MediumItalic.ttf */; };
+		C0DE000000000000000000A3 /* CormorantGaramond-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000093 /* CormorantGaramond-Regular.ttf */; };
+		C0DE000000000000000000A4 /* TiroDevanagariSanskrit-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000094 /* TiroDevanagariSanskrit-Regular.ttf */; };
+		C0DE000000000000000000A5 /* OFL-Cinzel.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000095 /* OFL-Cinzel.txt */; };
+		C0DE000000000000000000A6 /* OFL-CormorantGaramond.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000096 /* OFL-CormorantGaramond.txt */; };
+		C0DE000000000000000000A7 /* OFL-TiroDevanagariSanskrit.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000097 /* OFL-TiroDevanagariSanskrit.txt */; };
+		C0DE000000000000000000A8 /* Cinzel-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000090 /* Cinzel-Regular.ttf */; };
+		C0DE000000000000000000A9 /* OFL-Cinzel.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000095 /* OFL-Cinzel.txt */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C0DE0000000000000000006C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0DE00000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0DE00000000000000000065;
+			remoteInfo = ChantActivity;
+		};
+		C0DE00000000000000000077 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0DE00000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0DE00000000000000000006;
+			remoteInfo = Chant;
+		};
+		C0DE00000000000000000086 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0DE00000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0DE00000000000000000080;
+			remoteInfo = Generated;
+		};
+		C0DE00000000000000000088 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0DE00000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0DE00000000000000000080;
+			remoteInfo = Generated;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C0DE0000000000000000006A /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C0DE00000000000000000060 /* ChantActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		C0DE00000000000000000001 /* Chant.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chant.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00000000000000000010 /* Chant-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Chant-Info.plist"; sourceTree = "<group>"; };
+		C0DE00000000000000000040 /* chant-loop.flac */ = {isa = PBXFileReference; path = "chant-loop.flac"; sourceTree = "<group>"; };
+		C0DE00000000000000000041 /* chant-loop.json */ = {isa = PBXFileReference; path = "chant-loop.json"; sourceTree = "<group>"; };
+		C0DE00000000000000000042 /* shiva-loop.flac */ = {isa = PBXFileReference; path = "shiva-loop.flac"; sourceTree = "<group>"; };
+		C0DE00000000000000000043 /* shiva-loop.json */ = {isa = PBXFileReference; path = "shiva-loop.json"; sourceTree = "<group>"; };
+		C0DE00000000000000000044 /* awaken-rest.png */ = {isa = PBXFileReference; path = "awaken-rest.png"; sourceTree = "<group>"; };
+		C0DE00000000000000000047 /* awaken-0.png */ = {isa = PBXFileReference; path = "awaken-0.png"; sourceTree = "<group>"; };
+		C0DE00000000000000000048 /* awaken-1.png */ = {isa = PBXFileReference; path = "awaken-1.png"; sourceTree = "<group>"; };
+		C0DE00000000000000000049 /* awaken-2.png */ = {isa = PBXFileReference; path = "awaken-2.png"; sourceTree = "<group>"; };
+		C0DE0000000000000000004A /* awaken-3.png */ = {isa = PBXFileReference; path = "awaken-3.png"; sourceTree = "<group>"; };
+		C0DE0000000000000000004B /* awaken-4.png */ = {isa = PBXFileReference; path = "awaken-4.png"; sourceTree = "<group>"; };
+		C0DE0000000000000000004C /* awaken-map.png */ = {isa = PBXFileReference; path = "awaken-map.png"; sourceTree = "<group>"; };
+		C0DE0000000000000000004D /* awaken-marks.png */ = {isa = PBXFileReference; path = "awaken-marks.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B0 /* kailash-sky.png */ = {isa = PBXFileReference; path = "kailash-sky.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B1 /* kailash-stars.png */ = {isa = PBXFileReference; path = "kailash-stars.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B2 /* kailash-mountain.png */ = {isa = PBXFileReference; path = "kailash-mountain.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B3 /* kailash-halo.png */ = {isa = PBXFileReference; path = "kailash-halo.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B4 /* kailash-mist.png */ = {isa = PBXFileReference; path = "kailash-mist.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B5 /* kailash-shiva.png */ = {isa = PBXFileReference; path = "kailash-shiva.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B6 /* kailash-shiva2.png */ = {isa = PBXFileReference; path = "kailash-shiva2.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B7 /* kailash-shiva3.png */ = {isa = PBXFileReference; path = "kailash-shiva3.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B8 /* kailash-snow-ridges.png */ = {isa = PBXFileReference; path = "kailash-snow-ridges.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000B9 /* kailash-storm.png */ = {isa = PBXFileReference; path = "kailash-storm.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000BA /* kailash-storm-chroma.png */ = {isa = PBXFileReference; path = "kailash-storm-chroma.png"; sourceTree = "<group>"; };
+		C0DE000000000000000000BB /* kailash-blizzard.mov */ = {isa = PBXFileReference; path = "kailash-blizzard.mov"; sourceTree = "<group>"; };
+		C0DE00000000000000000045 /* kailash.json */ = {isa = PBXFileReference; path = kailash.json; sourceTree = "<group>"; };
+		C0DE00000000000000000046 /* aum.json */ = {isa = PBXFileReference; path = aum.json; sourceTree = "<group>"; };
+		C0DE00000000000000000061 /* ChantActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ChantActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00000000000000000062 /* ChantActivity-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ChantActivity-Info.plist"; sourceTree = "<group>"; };
+		C0DE00000000000000000071 /* ChantTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChantTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00000000000000000090 /* Cinzel-Regular.ttf */ = {isa = PBXFileReference; path = "Cinzel-Regular.ttf"; sourceTree = "<group>"; };
+		C0DE00000000000000000091 /* CormorantGaramond-Medium.ttf */ = {isa = PBXFileReference; path = "CormorantGaramond-Medium.ttf"; sourceTree = "<group>"; };
+		C0DE00000000000000000092 /* CormorantGaramond-MediumItalic.ttf */ = {isa = PBXFileReference; path = "CormorantGaramond-MediumItalic.ttf"; sourceTree = "<group>"; };
+		C0DE00000000000000000093 /* CormorantGaramond-Regular.ttf */ = {isa = PBXFileReference; path = "CormorantGaramond-Regular.ttf"; sourceTree = "<group>"; };
+		C0DE00000000000000000094 /* TiroDevanagariSanskrit-Regular.ttf */ = {isa = PBXFileReference; path = "TiroDevanagariSanskrit-Regular.ttf"; sourceTree = "<group>"; };
+		C0DE00000000000000000095 /* OFL-Cinzel.txt */ = {isa = PBXFileReference; path = "OFL-Cinzel.txt"; sourceTree = "<group>"; };
+		C0DE00000000000000000096 /* OFL-CormorantGaramond.txt */ = {isa = PBXFileReference; path = "OFL-CormorantGaramond.txt"; sourceTree = "<group>"; };
+		C0DE00000000000000000097 /* OFL-TiroDevanagariSanskrit.txt */ = {isa = PBXFileReference; path = "OFL-TiroDevanagariSanskrit.txt"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		C0DE00000000000000000002 /* Chant */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Chant; sourceTree = "<group>"; };
+		C0DE00000000000000000063 /* ChantActivity */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ChantActivity; sourceTree = "<group>"; };
+		C0DE00000000000000000064 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		C0DE00000000000000000070 /* ChantTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ChantTests; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C0DE00000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000068 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000074 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		C0DE00000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				C0DE00000000000000000002 /* Chant */,
+				C0DE00000000000000000063 /* ChantActivity */,
+				C0DE00000000000000000064 /* Shared */,
+				C0DE00000000000000000011 /* Shared Chant Assets */,
+				C0DE0000000000000000008A /* Shared Fonts */,
+				C0DE00000000000000000070 /* ChantTests */,
+				C0DE00000000000000000010 /* Chant-Info.plist */,
+				C0DE00000000000000000062 /* ChantActivity-Info.plist */,
+				C0DE00000000000000000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE00000000000000000001 /* Chant.app */,
+				C0DE00000000000000000061 /* ChantActivity.appex */,
+				C0DE00000000000000000071 /* ChantTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000011 /* Shared Chant Assets */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE00000000000000000040 /* chant-loop.flac */,
+				C0DE00000000000000000041 /* chant-loop.json */,
+				C0DE00000000000000000042 /* shiva-loop.flac */,
+				C0DE00000000000000000043 /* shiva-loop.json */,
+				C0DE00000000000000000044 /* awaken-rest.png */,
+				C0DE00000000000000000047 /* awaken-0.png */,
+				C0DE00000000000000000048 /* awaken-1.png */,
+				C0DE00000000000000000049 /* awaken-2.png */,
+				C0DE0000000000000000004A /* awaken-3.png */,
+				C0DE0000000000000000004B /* awaken-4.png */,
+				C0DE0000000000000000004C /* awaken-map.png */,
+				C0DE0000000000000000004D /* awaken-marks.png */,
+				C0DE000000000000000000B0 /* kailash-sky.png */,
+				C0DE000000000000000000B1 /* kailash-stars.png */,
+				C0DE000000000000000000B2 /* kailash-mountain.png */,
+				C0DE000000000000000000B3 /* kailash-halo.png */,
+				C0DE000000000000000000B4 /* kailash-mist.png */,
+				C0DE000000000000000000B5 /* kailash-shiva.png */,
+				C0DE000000000000000000B6 /* kailash-shiva2.png */,
+				C0DE000000000000000000B7 /* kailash-shiva3.png */,
+				C0DE000000000000000000B8 /* kailash-snow-ridges.png */,
+				C0DE000000000000000000B9 /* kailash-storm.png */,
+				C0DE000000000000000000BA /* kailash-storm-chroma.png */,
+				C0DE000000000000000000BB /* kailash-blizzard.mov */,
+				C0DE00000000000000000045 /* kailash.json */,
+				C0DE00000000000000000046 /* aum.json */,
+			);
+			name = "Shared Chant Assets";
+			path = "../shared/chant-assets";
+			sourceTree = "<group>";
+		};
+		C0DE0000000000000000008A /* Shared Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE00000000000000000090 /* Cinzel-Regular.ttf */,
+				C0DE00000000000000000091 /* CormorantGaramond-Medium.ttf */,
+				C0DE00000000000000000092 /* CormorantGaramond-MediumItalic.ttf */,
+				C0DE00000000000000000093 /* CormorantGaramond-Regular.ttf */,
+				C0DE00000000000000000094 /* TiroDevanagariSanskrit-Regular.ttf */,
+				C0DE00000000000000000095 /* OFL-Cinzel.txt */,
+				C0DE00000000000000000096 /* OFL-CormorantGaramond.txt */,
+				C0DE00000000000000000097 /* OFL-TiroDevanagariSanskrit.txt */,
+			);
+			name = "Shared Fonts";
+			path = ../shared/fonts;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C0DE00000000000000000006 /* Chant */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00000000000000000020 /* Build configuration list for PBXNativeTarget "Chant" */;
+			buildPhases = (
+				C0DE00000000000000000007 /* Sources */,
+				C0DE00000000000000000003 /* Frameworks */,
+				C0DE00000000000000000008 /* Resources */,
+				C0DE0000000000000000006A /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0DE00000000000000000087 /* PBXTargetDependency */,
+				C0DE0000000000000000006B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0DE00000000000000000002 /* Chant */,
+				C0DE00000000000000000064 /* Shared */,
+			);
+			name = Chant;
+			productName = Chant;
+			productReference = C0DE00000000000000000001 /* Chant.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C0DE00000000000000000065 /* ChantActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00000000000000000066 /* Build configuration list for PBXNativeTarget "ChantActivity" */;
+			buildPhases = (
+				C0DE00000000000000000067 /* Sources */,
+				C0DE00000000000000000068 /* Frameworks */,
+				C0DE00000000000000000069 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0DE00000000000000000089 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0DE00000000000000000063 /* ChantActivity */,
+				C0DE00000000000000000064 /* Shared */,
+			);
+			name = ChantActivity;
+			productName = ChantActivity;
+			productReference = C0DE00000000000000000061 /* ChantActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C0DE00000000000000000072 /* ChantTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00000000000000000078 /* Build configuration list for PBXNativeTarget "ChantTests" */;
+			buildPhases = (
+				C0DE00000000000000000073 /* Sources */,
+				C0DE00000000000000000074 /* Frameworks */,
+				C0DE00000000000000000075 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0DE00000000000000000076 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0DE00000000000000000070 /* ChantTests */,
+			);
+			name = ChantTests;
+			productName = ChantTests;
+			productReference = C0DE00000000000000000071 /* ChantTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C0DE00000000000000000009 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					C0DE00000000000000000006 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					C0DE00000000000000000065 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					C0DE00000000000000000072 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = C0DE00000000000000000006;
+					};
+					C0DE00000000000000000080 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+				};
+			};
+			buildConfigurationList = C0DE00000000000000000030 /* Build configuration list for PBXProject "Chant" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = C0DE00000000000000000004;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C0DE00000000000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C0DE00000000000000000006 /* Chant */,
+				C0DE00000000000000000065 /* ChantActivity */,
+				C0DE00000000000000000072 /* ChantTests */,
+				C0DE00000000000000000080 /* Generated */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C0DE00000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0DE00000000000000000050 /* chant-loop.flac in Resources */,
+				C0DE00000000000000000051 /* chant-loop.json in Resources */,
+				C0DE00000000000000000052 /* shiva-loop.flac in Resources */,
+				C0DE00000000000000000053 /* shiva-loop.json in Resources */,
+				C0DE00000000000000000054 /* awaken-rest.png in Resources */,
+				C0DE00000000000000000057 /* awaken-0.png in Resources */,
+				C0DE00000000000000000058 /* awaken-1.png in Resources */,
+				C0DE00000000000000000059 /* awaken-2.png in Resources */,
+				C0DE0000000000000000005A /* awaken-3.png in Resources */,
+				C0DE0000000000000000005B /* awaken-4.png in Resources */,
+				C0DE0000000000000000005C /* awaken-map.png in Resources */,
+				C0DE0000000000000000005D /* awaken-marks.png in Resources */,
+				C0DE000000000000000000C0 /* kailash-sky.png in Resources */,
+				C0DE000000000000000000C1 /* kailash-stars.png in Resources */,
+				C0DE000000000000000000C2 /* kailash-mountain.png in Resources */,
+				C0DE000000000000000000C3 /* kailash-halo.png in Resources */,
+				C0DE000000000000000000C4 /* kailash-mist.png in Resources */,
+				C0DE000000000000000000C5 /* kailash-shiva.png in Resources */,
+				C0DE000000000000000000C6 /* kailash-shiva2.png in Resources */,
+				C0DE000000000000000000C7 /* kailash-shiva3.png in Resources */,
+				C0DE000000000000000000C8 /* kailash-snow-ridges.png in Resources */,
+				C0DE000000000000000000C9 /* kailash-storm.png in Resources */,
+				C0DE000000000000000000CA /* kailash-storm-chroma.png in Resources */,
+				C0DE000000000000000000CB /* kailash-blizzard.mov in Resources */,
+				C0DE00000000000000000055 /* kailash.json in Resources */,
+				C0DE00000000000000000056 /* aum.json in Resources */,
+				C0DE000000000000000000A0 /* Cinzel-Regular.ttf in Resources */,
+				C0DE000000000000000000A1 /* CormorantGaramond-Medium.ttf in Resources */,
+				C0DE000000000000000000A2 /* CormorantGaramond-MediumItalic.ttf in Resources */,
+				C0DE000000000000000000A3 /* CormorantGaramond-Regular.ttf in Resources */,
+				C0DE000000000000000000A4 /* TiroDevanagariSanskrit-Regular.ttf in Resources */,
+				C0DE000000000000000000A5 /* OFL-Cinzel.txt in Resources */,
+				C0DE000000000000000000A6 /* OFL-CormorantGaramond.txt in Resources */,
+				C0DE000000000000000000A7 /* OFL-TiroDevanagariSanskrit.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000069 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0DE000000000000000000A8 /* Cinzel-Regular.ttf in Resources */,
+				C0DE000000000000000000A9 /* OFL-Cinzel.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000075 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		C0DE00000000000000000081 /* Theme tokens */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../shared/theme/tokens.json",
+				"$(SRCROOT)/../tools/tokens.py",
+			);
+			name = "Theme tokens";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Shared/Theme/Tokens.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Tokens.swift from shared/theme/tokens.json, whenever the JSON changes (make tokens does the same; Gradle writes Tokens.kt)\ncd \"$SRCROOT/..\" && python3 tools/tokens.py swift\n";
+		};
+		C0DE00000000000000000082 /* Shader constants */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../shared/chant-assets/aum.json",
+				"$(SRCROOT)/../shared/chant-assets/kailash.json",
+				"$(SRCROOT)/../tools/shader_constants.py",
+			);
+			name = "Shader constants";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Chant/Graphics/KindleConstants.h",
+				"$(SRCROOT)/Chant/Graphics/KailashConstants.h",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The shaders' constants from aum.json and kailash.json, whenever they change (make shader-constants does the same)\ncd \"$SRCROOT/..\" && python3 tools/shader_constants.py metal\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C0DE00000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000067 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000073 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C0DE0000000000000000006B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0DE00000000000000000065 /* ChantActivity */;
+			targetProxy = C0DE0000000000000000006C /* PBXContainerItemProxy */;
+		};
+		C0DE00000000000000000076 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0DE00000000000000000006 /* Chant */;
+			targetProxy = C0DE00000000000000000077 /* PBXContainerItemProxy */;
+		};
+		C0DE00000000000000000087 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0DE00000000000000000080 /* Generated */;
+			targetProxy = C0DE00000000000000000086 /* PBXContainerItemProxy */;
+		};
+		C0DE00000000000000000089 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0DE00000000000000000080 /* Generated */;
+			targetProxy = C0DE00000000000000000088 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		C0DE00000000000000000031 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C0DE00000000000000000032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C0DE00000000000000000021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMPRESS_PNG_FILES = NO;
+				STRIP_PNG_TEXT = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Chant-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Shivaya;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_UIBackgroundModes = audio;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.chant.aumnamahshivaya;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C0DE00000000000000000022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMPRESS_PNG_FILES = NO;
+				STRIP_PNG_TEXT = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Chant-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Shivaya;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_UIBackgroundModes = audio;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.chant.aumnamahshivaya;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		C0DE0000000000000000006D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "ChantActivity-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Shivaya;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.chant.aumnamahshivaya.activity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C0DE0000000000000000006E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "ChantActivity-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Shivaya;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.chant.aumnamahshivaya.activity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		C0DE00000000000000000079 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.chant.aumnamahshivaya.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Chant.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Chant";
+			};
+			name = Debug;
+		};
+		C0DE0000000000000000007A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.chant.aumnamahshivaya.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Chant.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Chant";
+			};
+			name = Release;
+		};
+		C0DE00000000000000000084 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		C0DE00000000000000000085 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C0DE00000000000000000020 /* Build configuration list for PBXNativeTarget "Chant" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00000000000000000021 /* Debug */,
+				C0DE00000000000000000022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE00000000000000000030 /* Build configuration list for PBXProject "Chant" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00000000000000000031 /* Debug */,
+				C0DE00000000000000000032 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE00000000000000000066 /* Build configuration list for PBXNativeTarget "ChantActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE0000000000000000006D /* Debug */,
+				C0DE0000000000000000006E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE00000000000000000078 /* Build configuration list for PBXNativeTarget "ChantTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00000000000000000079 /* Debug */,
+				C0DE0000000000000000007A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE00000000000000000083 /* Build configuration list for PBXAggregateTarget "Generated" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00000000000000000084 /* Debug */,
+				C0DE00000000000000000085 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = C0DE00000000000000000009 /* Project object */;
+}

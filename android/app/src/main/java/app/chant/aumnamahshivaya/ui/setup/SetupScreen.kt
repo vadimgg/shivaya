@@ -1,0 +1,695 @@
+package app.chant.aumnamahshivaya.ui.setup
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.chant.aumnamahshivaya.DebugLaunch
+import app.chant.aumnamahshivaya.animation.easeInOut
+import app.chant.aumnamahshivaya.animation.frameSeconds
+import app.chant.aumnamahshivaya.animation.frameTime
+import app.chant.aumnamahshivaya.animation.smoothstep
+import app.chant.aumnamahshivaya.chant.Chant
+import app.chant.aumnamahshivaya.graphics.AumTuning
+import app.chant.aumnamahshivaya.graphics.BlizzardPlayback
+import app.chant.aumnamahshivaya.graphics.BlizzardWeather
+import app.chant.aumnamahshivaya.graphics.KailashLight
+import app.chant.aumnamahshivaya.graphics.KailashTuning
+import app.chant.aumnamahshivaya.graphics.KindleLight
+import app.chant.aumnamahshivaya.graphics.KindleRenderer
+import app.chant.aumnamahshivaya.graphics.KindleSky
+import app.chant.aumnamahshivaya.graphics.MeditationSky
+import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
+import app.chant.aumnamahshivaya.graphics.rememberStormAtlas
+import app.chant.aumnamahshivaya.reminders.ChantReminder
+import app.chant.aumnamahshivaya.reminders.ReminderCenter
+import app.chant.aumnamahshivaya.reminders.ReminderStore
+import app.chant.aumnamahshivaya.session.ChantControls
+import app.chant.aumnamahshivaya.session.ChantSession
+import app.chant.aumnamahshivaya.session.ChantSession.Readiness
+import app.chant.aumnamahshivaya.session.SessionPlan
+import app.chant.aumnamahshivaya.theme.InkPalette
+import app.chant.aumnamahshivaya.theme.InkText
+import app.chant.aumnamahshivaya.theme.LocalInk
+import app.chant.aumnamahshivaya.theme.Stage
+import app.chant.aumnamahshivaya.theme.Tokens
+import app.chant.aumnamahshivaya.ui.components.ChantIcon
+import app.chant.aumnamahshivaya.ui.components.Feedback
+import app.chant.aumnamahshivaya.ui.components.SensoryFeedback
+import app.chant.aumnamahshivaya.ui.components.LettingGo
+import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
+import app.chant.aumnamahshivaya.ui.settings.SettingsOverlay
+import app.chant.aumnamahshivaya.ui.settings.SettingsScreen
+import app.chant.aumnamahshivaya.ui.settings.dissolve
+import app.chant.aumnamahshivaya.ui.settings.settingsAway
+import kotlinx.coroutines.channels.Channel
+import kotlin.math.roundToInt
+
+private typealias Metrics = Tokens.Layout.Setup
+
+/**
+ * The start screen (iOS: SetupView), for either chant: its name at the top, its picture, and beneath, always in the same
+ * place, the plan's choices, why the last session stopped if it failed, Begin, and a link to Settings, which opens over
+ * it. A tap on the chosen count opens the count panel over it, the count staying in place. The footer keeps clear of
+ * the navigation bar's place even while the bar is hidden, as iOS's keeps clear of the home indicator.
+ *
+ * Aum Namah Shivaya's picture is the linga resting as a golden rim in the darkness, a drop of light now and then falling
+ * from beneath the name. Shiva Shiva's is the user's painting, quietly alive (MeditationSky), the wind gusting at its
+ * summit now and then (ShivaGusts).
+ *
+ * A tap on the name changes chant (ChantSwitch): from Aum, its drop falls and its impact opens Shiva's picture from the
+ * crown; from Shiva, the snow crosses Kailash and the golden rim emerges beneath it. The name dissolves as the new one
+ * gathers, the controls cross over as the wave reaches them, and the tones ease to the new chant's.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SetupScreen(
+    setup: ChantSession.Phase.Setup,
+    controls: ChantControls,
+    opening: Double?,
+    openingTaken: () -> Unit,
+    debugLaunch: DebugLaunch?,
+    debugLaunchShown: () -> Unit,
+) {
+    val chant = setup.plan.chant
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Aum's numbers: a bundled file, which must be there (as iOS's AumTuning.current; the service has read it already)
+    val aum = remember { checkNotNull(AumTuning.current(context.assets)) { "aum.json missing, or malformed" } }
+    /** The change of chant, and the screen's clocks and tones (ChantSwitch). */
+    val change = remember { ChantSwitch(controls, aum.timings, scope, { BlizzardPlayback.create(context.applicationContext) }) }
+    DisposableEffect(change) {
+        change.appeared()
+        onDispose { change.disappeared() }
+    }
+    // the app opening onto this screen: the splash's rim becomes the screen's (Opening), taken once, by the first start
+    // screen, however late it comes; one composed after the splash has gone lets its rim rise on its own
+    LaunchedEffect(change, opening) {
+        if (opening == null) return@LaunchedEffect
+        openingTaken()
+        if (opening > frameSeconds()) change.openedAt(opening)
+    }
+    // Kailash's numbers, for where its gusts' light leaves from (as Aum's, bundled and already read by the service)
+    val kailash = remember { checkNotNull(KailashTuning.current(context.assets)) { "kailash.json missing, or malformed" } }
+    /** The light passing over the title and controls (StartScreenLight), followed for each of its schedules. */
+    val light = remember { StartScreenLight(change, aum.timings, kailash) }
+    LaunchedEffect(light.schedule) { light.follow() }
+
+    /** Settings over the start screen: hidden, shown, or closing (its lines still leaving), mounted until they have gone. */
+    var settings by rememberSaveable { mutableStateOf(SettingsOverlay.HIDDEN) }
+    val showsSettings = settings == SettingsOverlay.SHOWN
+
+    // where TalkBack's focus goes back to as Settings closes (iOS: footerFocused)
+    val footerFocus = remember { FocusRequester() }
+
+    /**
+     * Each line animates itself (SettingsMotion); the settings layer stays, closing, until it has gone again. Closing,
+     * TalkBack's focus moves to the footer's link.
+     */
+    fun setSettingsVisible(visible: Boolean) {
+        settings = if (visible) SettingsOverlay.SHOWN else SettingsOverlay.CLOSING
+        if (!visible) footerFocus.requestFocus()
+    }
+    LettingGo(settings) { settings = it }
+
+    /** The count panel over the start screen (CountPanel), mounted until it has closed; kept, as Settings is. */
+    var countPanel by rememberSaveable(stateSaver = CountPanel.Saver) { mutableStateOf<CountPanel>(CountPanel.Closed) }
+    /** Debug: how far (dp) the count panel's reel is held into a swipe (StartScreenDebug); null unless asked. */
+    var debugCountsSwipe by remember { mutableStateOf<Double?>(null) }
+    LettingGo(countPanel) { countPanel = it }
+
+    /** The daily reminder, read again as the start screen shows and whenever the app comes back to the front. */
+    val reminder = rememberChantReminder()
+    LifecycleResumeEffect(reminder) {
+        reminder.refresh()
+        onPauseOrDispose {}
+    }
+
+    /** A tap on the chosen count opens the count panel, unless Settings is open or the chant is changing. */
+    fun openCountPanel() {
+        if (countPanel == CountPanel.Closed && settings != SettingsOverlay.SHOWN && !change.isActive) {
+            countPanel = CountPanel.Open
+        }
+    }
+
+    /** A tap on the name changes chant (ChantSwitch), unless Settings is open. */
+    fun changeChant() {
+        if (!showsSettings) change.tap()
+    }
+
+    /** The start screen's lines give way to Settings, or to the count panel. */
+    val linesAway = showsSettings || countPanel.isShown
+
+    /** The footer's link: Settings, or Back from Settings or the count panel (from its dials, back to its list). */
+    fun footerLink() {
+        if (countPanel.isShown) countPanel = countPanel.back() else setSettingsVisible(settings != SettingsOverlay.SHOWN)
+    }
+    BackHandler(enabled = linesAway, onBack = ::footerLink)
+    PlanFeedback(setup.plan)
+    ChantFeedback(chant)
+    // Debug: the launch's `settings`, `counts…`, `settingsEvery` and `switchEvery` (StartScreenDebug)
+    LaunchedEffect(debugLaunch) {
+        val launch = debugLaunch?.takeIf { it.forStartScreen } ?: return@LaunchedEffect
+        StartScreenDebug(
+            setSettingsVisible = ::setSettingsVisible,
+            showsSettings = { settings == SettingsOverlay.SHOWN },
+            openCountPanel = ::openCountPanel,
+            setCountPanel = { countPanel = it },
+            holdCountsSwipe = { debugCountsSwipe = it },
+            controls = controls,
+            plan = { (controls.phase.value as? ChantSession.Phase.Setup)?.plan ?: setup.plan },
+            changeChant = ::changeChant,
+        ).followDebugLaunch(launch, debugLaunchShown)
+    }
+    // Prepare the other chant's sky while this one is idle, so the first change finds it ready: on Shiva's, the incoming
+    // rim, so its first frame doesn't hold up the gust; on Aum's, Kailash, so its reveal through the crown shows whole
+    // from its first frame. Android's skies share one GL thread, so only once this screen's own renderer is made: its
+    // first frame isn't held up either.
+    LaunchedEffect(Unit) {
+        when (chant) {
+            Chant.SHIVA_SHIVA -> {
+                MeditationSky.settled()
+                KindleSky.prepare(context)
+            }
+            Chant.AUM_NAMAH_SHIVAYA -> {
+                KindleSky.settled()
+                MeditationSky.prepare(context)
+            }
+        }
+    }
+    LaunchedEffect(chant) {
+        if (chant == Chant.SHIVA_SHIVA) change.prepareSnow()
+    }
+    // Shiva's storm, held while its start screen shows so its session begins with it (StormAtlasStore)
+    rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA)
+
+    // A line of the start screen giving way (SettingsMotion): 0 is Begin, nearest the button. The count's own line (1)
+    // gives way to Settings only: the count panel takes its count over in place, and its words give way inside it.
+    val away = if (linesAway) SettingsMotion.Way.GOING else SettingsMotion.Way.COMING
+    val countAway = if (showsSettings) SettingsMotion.Way.GOING else SettingsMotion.Way.COMING
+    val bottomInset = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    val footer = (Metrics.footerHeight + Metrics.footerGap + Metrics.footerBottom).dp + bottomInset
+
+    // where the wheel's chosen count stands, for the count panel to take it over in place
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var chosenBounds by remember { mutableStateOf(Rect.Zero) }
+    /** The Devanagari's foot on screen (px), for where the drops gather. */
+    var titleBottom by remember { mutableStateOf<Float?>(null) }
+    val dripGap = with(LocalDensity.current) { Metrics.dripGap.dp.toPx() }
+
+    // the lettering takes the chant's tones, eased to the other's as it changes (iOS: withAnimation on ChantSwitch's tone)
+    val ink = animateInk(change.tone, seconds = 2 * change.effect.titlePace)
+    CompositionLocalProvider(LocalInk provides ink) {
+        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
+            val titleTop = Stage.y(Stage.Setup.titleY, maxHeight)
+            val screen = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            val waveOrigin = waveOrigin(aum, screen)
+            // the controls' wave, on the screen in dp (as iOS's in points), for how far a landing's light has to travel
+            val wave = ChantChange(since = 0.0, size = Size(maxWidth.value, maxHeight.value), origin = waveOrigin, effect = change.effect)
+            Backdrop(change, aum, screen, waveOrigin) {
+                // where the drop gathers, in the painting's image px: just beneath the title's foot
+                val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
+                KindleRenderer.imageY(aum, y.toDouble(), Stage.kindleY)
+            }
+            change.blizzard?.let { blizzard ->
+                Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                    BlizzardWeather(
+                        blizzard, if (change.isSnowing) BlizzardWeather.Weather.SNOWING else BlizzardWeather.Weather.CLEAR,
+                    )
+                }
+            }
+
+            TitleAndPlan(
+                setup, controls, change, light, wave, countPanel,
+                titleTop = titleTop, footer = footer, away = away, countAway = countAway,
+                titleBottom = titleBottom, originY = { origin.y },
+                changeChant = ::changeChant, openCountPanel = ::openCountPanel,
+                onTitleBottom = { titleBottom = it }, onChosenBounds = { chosenBounds = it },
+                // they leave TalkBack while Settings or the count panel shows (each takes the taps)
+                modifier = if (showsSettings || countPanel != CountPanel.Closed) Modifier.clearAndSetSemantics {} else Modifier,
+            )
+
+            // Settings and the count panel lie under the same veil, the picture faint beneath it
+            val veil by animateFloatAsState(
+                if (linesAway) SettingsMotion.veil.toFloat() else 0f,
+                SettingsMotion.veil(away.reversed),
+                label = "veil",
+            )
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color.Black))
+            if (settings != SettingsOverlay.HIDDEN) {
+                SettingsScreen(setup, controls, reminder, settings, titleTop = titleTop, footerHeight = footer)
+            }
+            // the count panel, its chosen count where the wheel showed it, its name where the chant's stood
+            if (countPanel != CountPanel.Closed) {
+                CountPanelScreen(
+                    setup.plan, controls, countPanel, { countPanel = it },
+                    center = { chosenBounds.center - origin },
+                    titleTop = titleTop,
+                    footerTop = maxHeight - (Metrics.footerHeight + Metrics.footerBottom).dp - bottomInset,
+                    debugSwipe = debugCountsSwipe,
+                )
+            }
+
+            SettingsLink(
+                if (linesAway) LinkShows.BACK else LinkShows.SETTINGS,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = Metrics.footerBottom.dp + bottomInset)
+                    .focusRequester(footerFocus)
+                    .focusable(),
+                enabled = linesAway || !change.isActive,
+                toggle = ::footerLink,
+            )
+        }
+    }
+}
+
+/**
+ * The start screen's reminder (iOS: SetupView's `@State reminder`), asking for the permission to notify through the
+ * activity when the switch is first turned on.
+ */
+@Composable
+private fun rememberChantReminder(): ChantReminder {
+    val context = LocalContext.current.applicationContext
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+    val answer = remember { Channel<Boolean>(Channel.CONFLATED) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { answer.trySend(it) }
+    return remember {
+        // only asked on Android 13 and later: before, the permission is granted with the app
+        val store = ReminderStore.of(context)
+        val center = ReminderCenter(context, store) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@ReminderCenter ChantReminder.Answer.DENIED
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            when {
+                answer.receive() -> ChantReminder.Answer.GRANTED
+                // refused with Back or a tap outside: Android shows the rationale only after a refusal it counts
+                activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity, Manifest.permission.POST_NOTIFICATIONS,
+                ) -> ChantReminder.Answer.DISMISSED
+                else -> ChantReminder.Answer.DENIED
+            }
+        }
+        ChantReminder(center, store, scope)
+    }
+}
+
+/**
+ * The title and the plan (iOS: SetupView's `titleAndPlan(in:at:wave:)`): the chant's name, the count's controls crossing
+ * over in the wave's light as it reaches them, why the last session stopped if it failed, Begin, and the thread of light
+ * the drops are drawn down. They are drawn while light passes or the chant changes (each frame while it changes, 30 a
+ * second otherwise), and stand between. `titleBottom` is the Devanagari's foot on screen (px; `onTitleBottom` reports
+ * it), `originY` the screen's top in the root (px).
+ */
+@Composable
+private fun TitleAndPlan(
+    setup: ChantSession.Phase.Setup,
+    controls: ChantControls,
+    change: ChantSwitch,
+    light: StartScreenLight,
+    wave: ChantChange,
+    countPanel: CountPanel,
+    titleTop: Dp,
+    footer: Dp,
+    away: SettingsMotion.Way,
+    countAway: SettingsMotion.Way,
+    titleBottom: Float?,
+    originY: () -> Float,
+    changeChant: () -> Unit,
+    openCountPanel: () -> Unit,
+    onTitleBottom: (Float) -> Unit,
+    onChosenBounds: (Rect) -> Unit,
+    modifier: Modifier,
+) {
+    val titleReach = with(LocalDensity.current) { TITLE_REACH.toPx() }
+    val frame = frameTime(
+        paused = change.handoff == null && light.state == StartScreenLight.State.IDLE,
+        minimumInterval = if (change.isActive) null else 1.0 / 30,
+    )
+    val currentWave = rememberUpdatedState(wave)
+    val lights = remember(change, light) { FrameLight(change, light, frame, currentWave) }
+    Box(modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = footer),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Title(
+                setup.plan.chant, change,
+                crossing = { lights.crossing.value }, gather = { lights.gather.value }, pour = { lights.pour.value },
+                Modifier
+                    .onGloballyPositioned { onTitleBottom(it.boundsInRoot().bottom - titleReach) }
+                    // the name's tap reaches 12 dp beyond it, as on iOS
+                    .padding(top = (titleTop - TITLE_REACH).coerceAtLeast(0.dp))
+                    .settingsAway(away, fromButton = 2),
+                changeChant = changeChant,
+            )
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.settingsAway(countAway, fromButton = 1), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // the count's controls cross over in the wave's light as it reaches them, each in its own tones
+                    AnimatedContent(
+                        targetState = setup.plan,
+                        transitionSpec = {
+                            val spec = changing(Stage.Setup.numberY, wave)
+                            fadeIn(spec) togetherWith fadeOut(spec) using SizeTransform(clip = false)
+                        },
+                        contentKey = { it.chant },
+                        label = "chantControls",
+                    ) { shown ->
+                        CompositionLocalProvider(LocalInk provides InkPalette.of(shown.chant)) {
+                            CountChoice(
+                                shown, controls,
+                                number = { lights.number.value },
+                                words = { lights.words.value },
+                                focus = if (countPanel == CountPanel.Closed) ValueWheel.Focus.WHEEL else ValueWheel.Focus.PANEL,
+                                openCounts = openCountPanel,
+                                onChosenBounds = { if (shown.chant == setup.plan.chant) onChosenBounds(it) },
+                            )
+                        }
+                    }
+                    Failure(setup.readiness)
+                }
+                Spacer(Modifier.height(Metrics.controlsGap.dp))
+                BeginButton(
+                    lit = { lights.begin.value },
+                    enabled = setup.readiness is Readiness.Ready && !change.beginBlocked,
+                    onClick = { if (!change.beginBlocked) controls.begin() },
+                    Modifier.settingsAway(away, fromButton = 0),
+                )
+            }
+        }
+        // the thread of light the drops are drawn down, from the title's letters to where they gather
+        titleBottom?.let { bottom ->
+            Thread(
+                phase = { lights.thread.value },
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .offset { IntOffset(0, (bottom - THREAD_RISE.toPx() - originY()).roundToInt()) }
+                    .settingsAway(away, fromButton = 2),
+            )
+        }
+    }
+}
+
+/** Where the change's wave starts (fractions of the screen): where Aum's drop lands on the stone. */
+private fun waveOrigin(aum: AumTuning, screen: Size): Offset {
+    if (screen.width <= 0 || screen.height <= 0) return Offset(0.5f, 0.5f)
+    val hit = KindleRenderer.dropImpact(aum, screen.width.toDouble(), screen.height.toDouble(), Stage.kindleY)
+    return Offset(hit.x / screen.width, hit.y / screen.height)
+}
+
+/**
+ * The pictures drawn, each a chant's (`Picture`): the chant's, or both while one gives way to the other (ChantSwitch's
+ * `pictures`), Aum's showing through the snow as it thickens when the snow carries the change (`blizzardReveal`).
+ * `dropTop` gives where Aum's drops gather (image px).
+ */
+@Composable
+private fun Backdrop(change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, dropTop: () -> Double) {
+    for (chant in change.pictures) key(chant) {
+        val weather = if (change.isSnowing && chant == Chant.AUM_NAMAH_SHIVAYA) BlizzardWeather.Weather.SNOWING
+        else BlizzardWeather.Weather.CLEAR
+        Box(Modifier.fillMaxSize().blizzardReveal(change.blizzard, weather)) {
+            Picture(chant, change, aum, screen, origin, dropTop)
+        }
+    }
+}
+
+/**
+ * A chant's picture (iOS: SetupView's `picture`): Aum's resting rim and its drops (only the tapped one while it carries
+ * the change), or Shiva's painting, its gusts coming now and then and, while the change opens it, the crown reveal (60
+ * frames a second then, 30 otherwise). Each frame reads the start screen's clock as it is drawn.
+ */
+@Composable
+private fun Picture(chant: Chant, change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, dropTop: () -> Double) {
+    when (chant) {
+        Chant.AUM_NAMAH_SHIVAYA -> KindleSky {
+            KindleLight.resting(
+                aum.timings, frameSeconds() - change.restingSince, dropTop = dropTop(), only = change.tappedDrop,
+            )
+        }
+        Chant.SHIVA_SHIVA -> ShivaBackdrop(framesPerSecond = if (change.crownRevealAt == null) 30 else 60) {
+            val now = frameSeconds()
+            val reveal = change.crownRevealAt?.let {
+                ChantChange(since = now - it, size = screen, origin = origin, effect = ChantChange.Effect.CROWN).kailashReveal
+            }
+            MeditationSky.State(light = KailashLight.startScreen.copy(gust = change.gustAge(now)), reveal = reveal)
+        }
+    }
+}
+
+/** The lettering's tones easing to `chant`'s over `seconds` (iOS: the ink, animated as ChantSwitch's tone changes). */
+@Composable
+private fun animateInk(chant: Chant, seconds: Double): InkPalette {
+    val target = InkPalette.of(chant)
+    val spec = easeInOut<Color>(seconds)
+    val accent by animateColorAsState(target.accent, spec, label = "accent")
+    val light by animateColorAsState(target.light, spec, label = "light")
+    val glint by animateColorAsState(target.glint, spec, label = "glint")
+    val ring by animateColorAsState(target.ring, spec, label = "ring")
+    return InkPalette(accent, light, glint, ring)
+}
+
+/** How a control's words change as the wave reaches it (`atY`, a fraction of the screen): they cross over in its light. */
+private fun changing(atY: Double, wave: ChantChange): FiniteAnimationSpec<Float> {
+    val pace = wave.effect.titlePace
+    val offset = wave.arrival(atY) - wave.effect.titleDelay
+    return easeInOut(1.1 * pace, delay = maxOf(offset - 0.3 * pace, 0.0))
+}
+
+/** How far the name's tap reaches beyond its letters (iOS: its content shape, inset by -12 pt). */
+private val TITLE_REACH = 12.dp
+
+/** How far up into the Devanagari the drops' thread starts (iOS: 6 pt above its foot). */
+private val THREAD_RISE = 6.dp
+
+/**
+ * The light over the title and the plan at each renewed frame (`frame`): StartScreenLight's moment worked out once, and
+ * each part read from it (the title's, the thread's, the light at each control's height, the title's crossing) its own
+ * derived state, so what reads one is drawn or composed again only as that part changes. The title's glints and the
+ * thread read theirs as they are drawn, and so do the controls (CountChoice, BeginButton), so passing light composes
+ * nothing but its coming and going; each control's light is the one it shows (`Lit.onLettering`, `Lit.onBegin`), so
+ * light that has gone by compares equal to none and draws nothing again.
+ */
+private class FrameLight(change: ChantSwitch, light: StartScreenLight, frame: State<Long>, wave: State<ChantChange>) {
+    private val moment = derivedStateOf { light.moment(at = frame.value / 1e9, wave.value) }
+    val gather = derivedStateOf { moment.value.gather }
+    val pour = derivedStateOf { moment.value.pour }
+    val thread = derivedStateOf { moment.value.thread }
+    val number = derivedStateOf { moment.value.light(Stage.Setup.numberY).onLettering }
+    val words = derivedStateOf { moment.value.light(Stage.Setup.wordsY).onLettering }
+    val begin = derivedStateOf { moment.value.light(Stage.Setup.beginY).onBegin }
+    val crossing = derivedStateOf { TitleCrossing.at(change.titleTime(frame.value / 1e9)) }
+}
+
+/** How far the old name has dissolved (`out`) and the new one gathered (`into`), 0 … 1: both 1 between changes. */
+private data class TitleCrossing(val out: Double, val into: Double) {
+    companion object {
+        /** At `time` seconds into the title's change, at its pace (ChantSwitch.titleTime). */
+        fun at(time: Double) = TitleCrossing(
+            out = smoothstep(0.0, 1.65, time),
+            into = smoothstep(0.65, ChantSwitch.titleGatheredAt, time),
+        )
+    }
+}
+
+/**
+ * The drops' thread of light (DripThread), from just inside the title's foot down to where the drops gather, its phase
+ * read as it is drawn.
+ */
+@Composable
+private fun Thread(phase: () -> Double?, modifier: Modifier) {
+    DripThread(length = THREAD_RISE + Metrics.dripGap.dp, phase, modifier)
+}
+
+/** The opposite way: the veil comes as the start screen's lines go. */
+private val SettingsMotion.Way.reversed: SettingsMotion.Way
+    get() = if (this == SettingsMotion.Way.GOING) SettingsMotion.Way.COMING else SettingsMotion.Way.GOING
+
+/**
+ * The chant's name and its Devanagari (iOS: `title(change:gather:pour:)`): a tap changes chant. While it changes, the
+ * old one breathes out and dissolves (its letters drifting apart into a blur) as the new one gathers in its place, on
+ * each of the display's frames (`crossing`); before each drop, light gathers in it (`gather`, `pour`, read as it is
+ * drawn). The blur needs Android 12 or later (RenderEffect); before, the names only fade.
+ */
+@Composable
+private fun Title(
+    chant: Chant,
+    change: ChantSwitch,
+    crossing: () -> TitleCrossing,
+    gather: () -> Double,
+    pour: () -> Double,
+    modifier: Modifier,
+    changeChant: () -> Unit,
+) {
+    val (out, into) = crossing()
+    Box(
+        modifier
+            .clickable(onClick = changeChant)
+            .clearAndSetSemantics {
+                contentDescription = chant.title
+                role = Role.Button
+                onClick("Switch to ${chant.other.title}") { changeChant(); true }
+            }
+            .padding(TITLE_REACH),
+        contentAlignment = Alignment.Center,
+    ) {
+        change.leaving?.let { gone ->
+            MantraTitle(gone, Modifier.dissolve({ out.toFloat() }, rise = 0f, spread = 0f, blur = 4.5f), spread = 3 * out)
+        }
+        MantraTitle(
+            chant, Modifier.dissolve({ (1 - into).toFloat() }, rise = 0f, spread = 0f, blur = 4.5f),
+            gather = gather, pour = pour, spread = 3 * (1 - into),
+        )
+    }
+}
+
+/** A soft tap as the chant changes (iOS: `.sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6))`). */
+@Composable
+private fun ChantFeedback(chant: Chant) = SensoryFeedback(chant, Feedback.SOFT_IMPACT)
+
+/** Why the last session stopped, if it failed. */
+@Composable
+private fun Failure(readiness: Readiness) {
+    val failure = when (readiness) {
+        Readiness.Loading -> null
+        is Readiness.Ready -> readiness.failure
+        is Readiness.Unavailable -> readiness.failure
+    } ?: return
+    InkText(
+        failure.message, Tokens.Typography.caption,
+        LocalInk.current.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()), Modifier.padding(top = 4.dp),
+    )
+}
+
+/** A light tick as the plan changes: its measure, or the count chosen (the wheel's, and the count panel's as it turns). */
+@Composable
+private fun PlanFeedback(plan: SessionPlan) = SensoryFeedback(plan.measure to plan.target, Feedback.SELECTION)
+
+/** Which word the footer's link shows: Settings, or Back from Settings or the count panel. */
+private enum class LinkShows { SETTINGS, BACK }
+
+/**
+ * The footer's link, Settings ⇄ Back (iOS: SettingsLink): the one lifts and dissolves (its gear turning away) as the
+ * other gathers in its place from below; going back, the same downward. Each is centred on its own, like the chant's
+ * name as it changes, with a soft tap (iOS: `.impact(flexibility: .soft, intensity: 0.45)`). Settings can't be opened
+ * while the chant changes (`enabled`).
+ */
+@Composable
+private fun SettingsLink(shows: LinkShows, modifier: Modifier, enabled: Boolean, toggle: () -> Unit) {
+    val ink = LocalInk.current
+    val open = shows == LinkShows.BACK
+    val settingsGone = animateFloatAsState(
+        if (open) 1f else 0f, SettingsMotion.link(if (open) SettingsMotion.Way.GOING else SettingsMotion.Way.COMING),
+        label = "settingsWord",
+    )
+    val backGone = animateFloatAsState(
+        if (open) 0f else 1f, SettingsMotion.link(if (open) SettingsMotion.Way.COMING else SettingsMotion.Way.GOING),
+        label = "backWord",
+    )
+    SensoryFeedback(shows, Feedback.SOFT_IMPACT)
+    val label = if (open) "Back" else "Settings"
+    val color = ink.accent(Tokens.Emphasis.Accent.normal)
+    val icon = with(LocalDensity.current) { 18.sp.toDp() }
+    Box(
+        modifier
+            .heightIn(min = Metrics.footerHeight.dp)
+            .clickable(enabled = enabled, onClick = toggle)
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+                if (enabled) onClick { toggle(); true } else disabled()
+            }
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.dissolve({ settingsGone.value }, rise = 10f, spread = 0.08f, blur = 3f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChantIcon(ChantIcon.Symbol.SETTINGS, icon, color, Modifier.graphicsLayer { rotationZ = 90 * settingsGone.value })
+            InkText("Settings", Tokens.Typography.label, color)
+        }
+        Row(
+            Modifier.dissolve({ backGone.value }, rise = -10f, spread = 0.08f, blur = 3f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChantIcon(
+                ChantIcon.Symbol.CHEVRON_LEFT, icon, color, Modifier.graphicsLayer { translationX = 8.dp.toPx() * backGone.value },
+            )
+            InkText("Back", Tokens.Typography.label, color)
+        }
+    }
+}

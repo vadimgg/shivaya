@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- iOS's app icon, in the shared resource directory: Android draws its smaller copy, ic_launcher_art (make icons) -->
+    <issue id="UnusedResources">
+        <ignore regexp="R\.drawable\.app_icon\b" />
+    </issue>
+    <!-- the adaptive icon's foreground, a square the launcher's mask shapes -->
+    <issue id="IconLauncherShape">
+        <ignore path="src/main/res/drawable-nodpi/ic_launcher_art.png" />
+    </issue>
+</lint>

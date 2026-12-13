@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shivaya</string>
+    <!-- the notification channels: the media notification during the chant, the notification after it, the reminder -->
+    <string name="session_channel">Chant session</string>
+    <string name="after_chant_channel">After the chant</string>
+    <string name="reminder_channel">Daily reminder</string>
+</resources>

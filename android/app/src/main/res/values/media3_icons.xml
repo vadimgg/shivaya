@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Media3's play and pause where it draws them (the media notification before Android 13, which draws its own): the
+     app's, from shared/icons. They take the place of Media3's resources of these names, so nothing in the app names them. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <drawable name="media3_icon_play">@drawable/ic_play</drawable>
+    <drawable name="media3_icon_pause">@drawable/ic_pause</drawable>
+</resources>

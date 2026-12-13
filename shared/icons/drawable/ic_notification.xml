@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's small notification icon (the daily reminder, the chant) and its themed app icon: the app icon's lingam drawn as one white line on its horizon. Android's alone (iOS uses the app icon), so tools/ios_icons.py skips it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M1.5,17.5 H5.6 Q7.4,17.5 7.4,15.7 V11 A4.6,4.6 0 0,1 16.6,11 V15.7 Q16.6,17.5 18.4,17.5 H22.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -1,0 +1,54 @@
+# Generated builds, previews, and test results
+/build/
+DerivedData/
+*.xcresult/
+*.xcarchive/
+*.ipa
+*.apk
+*.aab
+/android/**/build/
+
+# Xcode and Android Studio state
+xcuserdata/
+*.xcuserstate
+/.idea/
+/android/.idea/
+*.iml
+/android/.gradle/
+/android/.kotlin/
+/android/captures/
+local.properties
+
+# Local signing and environment
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.keystore
+*.jks
+keystore.properties
+signing.properties
+.env
+.env.*
+!.env.example
+
+# Source recordings and full-length AAC reference files, kept locally.
+/artwork/audio/masters/
+/artwork/audio/analysis/*.m4a
+
+# Local artwork and experiments.
+/artwork/reference/
+/artwork/archive/
+/artwork/revisions/
+
+# Local tooling
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Local tools (the Real-ESRGAN upscaler, downloaded)
+/.tools/
+
+# Local agent settings and worktrees
+/.claude/
+/.codex/

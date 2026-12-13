@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon (iOS's AppIcon, shared/icons/drawable-nodpi/app_icon.png) as an adaptive icon: the picture on its own
+     black, filling the 72 dp of the 108 dp layer that every mask shows (so the lingam stays inside the 66 dp safe zone, as
+     the whole picture sits in iOS's icon), and for Android 13's themed icons the notification's line of the lingam. The
+     picture is drawable-nodpi/ic_launcher_art.png, the app icon at 288 px (72 dp at 4x) written by make icons. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/black" />
+    <foreground>
+        <inset android:drawable="@drawable/ic_launcher_art" android:inset="16.667%" />
+    </foreground>
+    <monochrome>
+        <inset android:drawable="@drawable/ic_notification" android:inset="25%" />
+    </monochrome>
+</adaptive-icon>

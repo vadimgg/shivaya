@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's window: black behind everything, as iOS's RootView -->
+    <style name="Theme.Shivaya" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
+    <!-- The opening: Aum's golden rim on black while the first screen comes (Opening.kt); the picture is the start screen's
+         own rim, from tools/splash_rim.py -->
+    <style name="Theme.Shivaya.Opening" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_rim</item>
+        <item name="postSplashScreenTheme">@style/Theme.Shivaya</item>
+    </style>
+</resources>
