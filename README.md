@@ -48,6 +48,7 @@ Both builds read `shared/` from the repository root. Edit the shared JSON to cha
 | `build/tools/` | Compiled macOS preview tools and Metal libraries |
 | `build/previews/` | Preview videos and stills |
 | `build/artwork/` | Blender renders, atlas checks, and candidate layer exports |
+| `build/releases/` | Signed Android APKs for distribution |
 
 Xcode uses its normal DerivedData location when launched directly. Gradle and IDE caches use their standard local locations. Git ignores these outputs and local signing files. `make clean` removes compiled builds and keeps preview and artwork renders.
 
@@ -56,3 +57,16 @@ The macOS previews use the installed Xcode Metal toolchain and FFmpeg. Run `make
 ## Versioning
 
 The initial beta is **0.1.0-beta.1**, tagged `v0.1.0-beta.1`. Android uses that version name with version code **1**. iOS uses numeric version **0.1.0**, build **1**, for the app and its extension. Record beta changes in the [changelog](CHANGELOG.md), increment platform build numbers for distributed builds, and tag each beta snapshot.
+
+## Publish an Android release
+
+Use the same private release keystore for each APK so existing installations can update. Set `KEYSTORE` to its path or place it at `~/.config/shivaya/android-release.p12`. Signing prompts for the password. For unattended builds, pass `KEYSTORE_PASSWORD_FILE` with the path to a private file containing the password. Set `KEY_ALIAS` if your keystore holds multiple keys.
+
+```sh
+make release-apk
+make release
+```
+
+`make release-apk` builds, signs, and verifies the APK in `build/releases/`. Install Android SDK Build Tools under `ANDROID_HOME` or set `APKSIGNER` to its executable.
+
+`make release` additionally pushes the current branch and its version tag to `origin`, then uploads the APK to GitHub with the matching [changelog](CHANGELOG.md) entry. Install and sign in to `gh` first. Commit the release metadata and tag that commit as `v<versionName>` before running it. Versions with a suffix such as `-beta.1` publish as prereleases.

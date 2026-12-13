@@ -27,7 +27,7 @@ FROM ?= 0
 TO ?= 36
 
 .PHONY: help sim build-sim test fixtures android android-debug build-android build-android-debug \
-        tokens icons shader-constants levels blizzard preview-tools preview preview-shiva session-shiva clean
+        release-apk release tokens icons shader-constants levels blizzard preview-tools preview preview-shiva session-shiva clean
 
 help:
 	@echo "make sim                  Run iOS on an available simulator (optional SIMULATOR=name or UDID)"
@@ -37,6 +37,8 @@ help:
 	@echo "make android-debug        Run debuggable Android (optional AUTOSTART in seconds)"
 	@echo "make build-android        Build an optimized APK signed with the local debug key"
 	@echo "make build-android-debug  Build a debug APK"
+	@echo "make release-apk          Build and verify a signed Android APK in build/releases/"
+	@echo "make release              Build, push the branch and tag, and publish to GitHub"
 	@echo "make preview-tools        Compile the macOS preview tools"
 	@echo "make preview              Render an Aum session video to $(PREVIEWS)/aum.mp4"
 	@echo "make preview-shiva        Render Kailash at rest to $(PREVIEWS)/kailash.mp4"
@@ -97,6 +99,12 @@ build-android:
 
 build-android-debug:
 	$(GRADLE) :app:assembleDebug
+
+release-apk:
+	python3 tools/android_release.py
+
+release:
+	python3 tools/android_release.py --publish
 
 # Use the connected device or boot an installed AVD. Explicit selections work with multiple devices.
 define android-run
