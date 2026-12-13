@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.chant.aumnamahshivaya.playback.Playback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -47,6 +48,7 @@ internal fun MeditationSky(
     framesPerSecond: Int,
     state: (() -> MeditationSky.State)?,
     stormAtlas: KailashRenderer.StormAtlas?,
+    playback: Playback,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentState by rememberUpdatedState(state)
@@ -63,6 +65,7 @@ internal fun MeditationSky(
             }
         },
         modifier = Modifier.fillMaxSize(),
+        update = { it.playback = playback },
     )
 }
 
@@ -149,18 +152,11 @@ internal object MeditationSky {
 
     private val renderer = GlOnce<KailashRenderer>()
 
-    /**
-     * Starts making the renderer ahead of its first frame (iOS: MeditationSky.renderer, made as its view is), so the
-     * first change to Shiva reveals Kailash through the crown from its first frame rather than once its layers load:
-     * Aum's start screen asks for it once Kindle's renderer has settled (KindleSky.settled).
-     */
+    /** Starts preparing the next chant's painting as its transition begins. */
     fun prepare(context: Context) {
         val assets = context.applicationContext.assets
         SkyContext.run { if (SkyContext.prepare()) made(assets) }
     }
-
-    /** Returns once the renderer has been made, or couldn't be (at once if it has). */
-    suspend fun settled() = renderer.settled()
 
     /** What a frame comes to while there is no renderer: waiting while it is made, failed if it couldn't be. */
     private val missing: SkyView.Drawn get() = renderer.missing
@@ -189,11 +185,12 @@ internal fun ShivaBackdrop(
     veil: () -> Float = { 0f },
     framesPerSecond: Int = 30,
     storm: ShivaBackdrop.Storm = ShivaBackdrop.Storm.PAINTED,
+    playback: Playback = Playback.PLAYING,
     state: (() -> MeditationSky.State)? = null,
 ) {
     val stormAtlas = rememberStormAtlas(hold = storm == ShivaBackdrop.Storm.BAKED)
     Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-        MeditationSky(framesPerSecond, state, stormAtlas)
+        MeditationSky(framesPerSecond, state, stormAtlas, playback)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil() }.background(Color.Black))
     }
 }

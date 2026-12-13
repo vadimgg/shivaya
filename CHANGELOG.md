@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] — 2026-12-13
+
+Android performance update for the start screen and chant animations.
+
+- Aum Namah Shivaya's setup backdrop uses a smaller render buffer. On supported GPUs, the chant artwork renders at a lower resolution while lyrics and controls render at native resolution.
+- The setup backdrop holds its last frame while the session fades in, leaving more rendering time for the opening animation.
+- The Aum drop and splash do less work outside the visible glow and particle streaks.
+- The Kailash backdrop uses a smaller render buffer. Its renderer loads when you switch to Shiva Shiva.
+
 ## [0.1.0-beta.1] — 2026-12-13
 
 First Shivaya beta. The downloadable APK requires Android 8.1 (API 27) or later and OpenGL ES 3.0.

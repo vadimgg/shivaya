@@ -91,6 +91,7 @@ import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
 import app.chant.aumnamahshivaya.graphics.SkyView
 import app.chant.aumnamahshivaya.graphics.rememberStormAtlas
+import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.reminders.ChantReminder
 import app.chant.aumnamahshivaya.reminders.ReminderCenter
 import app.chant.aumnamahshivaya.reminders.ReminderStore
@@ -140,6 +141,7 @@ internal fun SetupScreen(
     openingTaken: () -> Unit,
     debugLaunch: DebugLaunch?,
     debugLaunchShown: () -> Unit,
+    skyPlayback: Playback,
 ) {
     val chant = setup.plan.chant
     val context = LocalContext.current
@@ -231,20 +233,13 @@ internal fun SetupScreen(
             changeChant = ::changeChant,
         ).followDebugLaunch(launch, debugLaunchShown)
     }
-    // Prepare the other chant's sky while this one is idle, so the first change finds it ready: on Shiva's, the incoming
-    // rim, so its first frame doesn't hold up the gust; on Aum's, Kailash, so its reveal through the crown shows whole
-    // from its first frame. Android's skies share one GL thread, so only once this screen's own renderer is made: its
-    // first frame isn't held up either.
-    LaunchedEffect(Unit) {
-        when (chant) {
-            Chant.SHIVA_SHIVA -> {
-                MeditationSky.settled()
-                KindleSky.prepare(context)
-            }
-            Chant.AUM_NAMAH_SHIVAYA -> {
-                KindleSky.settled()
-                MeditationSky.prepare(context)
-            }
+    // Load the incoming painting as soon as the chant switch starts.
+    val from = change.handoff?.from
+    LaunchedEffect(from) {
+        when (from) {
+            Chant.SHIVA_SHIVA -> KindleSky.prepare(context)
+            Chant.AUM_NAMAH_SHIVAYA -> MeditationSky.prepare(context)
+            null -> Unit
         }
     }
     LaunchedEffect(chant) {
@@ -276,7 +271,7 @@ internal fun SetupScreen(
             val waveOrigin = waveOrigin(aum, screen)
             // the controls' wave, on the screen in dp (as iOS's in points), for how far a landing's light has to travel
             val wave = ChantChange(since = 0.0, size = Size(maxWidth.value, maxHeight.value), origin = waveOrigin, effect = change.effect)
-            Backdrop(change, aum, screen, waveOrigin) {
+            Backdrop(change, aum, screen, waveOrigin, skyPlayback) {
                 // where the drop gathers, in the painting's image px: just beneath the title's foot
                 val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
                 KindleRenderer.imageY(aum, y.toDouble(), Stage.kindleY)
@@ -476,12 +471,14 @@ private fun waveOrigin(aum: AumTuning, screen: Size): Offset {
  * `dropTop` gives where Aum's drops gather (image px).
  */
 @Composable
-private fun Backdrop(change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, dropTop: () -> Double) {
+private fun Backdrop(
+    change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, playback: Playback, dropTop: () -> Double,
+) {
     for (chant in change.pictures) key(chant) {
         val weather = if (change.isSnowing && chant == Chant.AUM_NAMAH_SHIVAYA) BlizzardWeather.Weather.SNOWING
         else BlizzardWeather.Weather.CLEAR
         Box(Modifier.fillMaxSize().blizzardReveal(change.blizzard, weather)) {
-            Picture(chant, change, aum, screen, origin, dropTop)
+            Picture(chant, change, aum, screen, origin, playback, dropTop)
         }
     }
 }
@@ -492,14 +489,16 @@ private fun Backdrop(change: ChantSwitch, aum: AumTuning, screen: Size, origin: 
  * frames a second then, 30 otherwise). Each frame reads the start screen's clock as it is drawn.
  */
 @Composable
-private fun Picture(chant: Chant, change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, dropTop: () -> Double) {
+private fun Picture(
+    chant: Chant, change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, playback: Playback, dropTop: () -> Double,
+) {
     when (chant) {
-        Chant.AUM_NAMAH_SHIVAYA -> KindleSky(resolution = SkyView.Resolution.ARTWORK) {
+        Chant.AUM_NAMAH_SHIVAYA -> KindleSky(playback, resolution = SkyView.Resolution.ARTWORK) {
             KindleLight.resting(
                 aum.timings, frameSeconds() - change.restingSince, dropTop = dropTop(), only = change.tappedDrop,
             )
         }
-        Chant.SHIVA_SHIVA -> ShivaBackdrop(framesPerSecond = if (change.crownRevealAt == null) 30 else 60) {
+        Chant.SHIVA_SHIVA -> ShivaBackdrop(framesPerSecond = if (change.crownRevealAt == null) 30 else 60, playback = playback) {
             val now = frameSeconds()
             val reveal = change.crownRevealAt?.let {
                 ChantChange(since = now - it, size = screen, origin = origin, effect = ChantChange.Effect.CROWN).kailashReveal

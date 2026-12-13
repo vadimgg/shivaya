@@ -117,6 +117,10 @@ vec3 toSRGB(vec3 c) {
     return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThanEqual(c, vec3(0.0031308)));
 }
 
+vec4 finishColor(vec3 col, vec2 sp) {
+    return vec4(toSRGB(softclip(col)) + (hash(sp) - 0.5) / 255.0, 1.0);
+}
+
 // ---- The mantra's words (MantraAtlas.kt): the word in Roman capitals over its Devanagari between fine lines.
 // Each gathers out of specks of light as it is sung and dissolves back into them, drifting up, as the next comes.
 

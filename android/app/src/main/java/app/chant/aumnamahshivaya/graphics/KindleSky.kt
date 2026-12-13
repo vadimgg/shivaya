@@ -32,9 +32,12 @@ internal fun KindleSky(
                     val l = current()
                     SkyView.Frame(l.frameKey, l.framesPerSecond) { width, height ->
                         val renderer = KindleSkyRenderer.made(app) ?: return@Frame KindleSkyRenderer.missing
-                        renderer.draw(l, width.toDouble(), height.toDouble(), Stage.kindleY, Stage.sessionWordY)
+                        renderer.draw(l, width, height, Stage.kindleY, Stage.sessionWordY, resolution)
                         SkyView.Drawn.DRAWN
                     }
+                }
+                if (resolution == SkyView.Resolution.NATIVE) {
+                    released = { KindleSkyRenderer.ready?.releasePainting() }
                 }
             }
         },
@@ -53,8 +56,6 @@ internal object KindleSky {
         SkyContext.run { if (SkyContext.prepare()) KindleSkyRenderer.made(app) }
     }
 
-    /** Returns once the renderer has been made, or couldn't be (at once if it has). */
-    suspend fun settled() = KindleSkyRenderer.settled()
 }
 
 /**
@@ -64,11 +65,10 @@ internal object KindleSky {
  */
 private object KindleSkyRenderer {
     private val renderer = GlOnce<KindleRenderer>()
+    val ready get() = renderer.ready
 
     /** What a frame comes to while there is no renderer: waiting while it is made, failed if it couldn't be. */
     val missing: SkyView.Drawn get() = renderer.missing
-
-    suspend fun settled() = renderer.settled()
 
     fun made(context: Context): KindleRenderer? = renderer.load(
         "Kindle's renderer",

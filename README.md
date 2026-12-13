@@ -84,7 +84,7 @@ The macOS previews use the installed Xcode Metal toolchain and FFmpeg. Run `make
 
 ## Versioning
 
-The initial beta is **0.1.0-beta.1**, tagged `v0.1.0-beta.1`. Android uses that version name with version code **1**. iOS uses numeric version **0.1.0**, build **1**, for the app and its extension. Record beta changes in the [changelog](CHANGELOG.md), increment platform build numbers for distributed builds, and tag each beta snapshot.
+The current Android beta is **0.1.0-beta.2**, tagged `v0.1.0-beta.2`, with version code **2**. iOS uses numeric version **0.1.0**, build **1**, for the app and its extension. Record beta changes in the [changelog](CHANGELOG.md), increment platform build numbers for distributed builds, and tag each beta snapshot.
 
 ## Publish an Android release
 

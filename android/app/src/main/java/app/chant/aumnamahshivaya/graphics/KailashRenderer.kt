@@ -88,13 +88,6 @@ internal class KailashRenderer private constructor(
         BYTES(GLES30.GL_RGBA8, GLES30.GL_UNSIGNED_BYTE),
     }
 
-    /** A texture to draw into, and its framebuffer. */
-    private class Target(val texture: Int, val framebuffer: Int, val width: Int, val height: Int) {
-        /** One of its px in texture coordinates, across and down. */
-        val texelX = 1f / width
-        val texelY = 1f / height
-    }
-
     /**
      * Kailash.glsl's KailashU, field for field in its order: each set as "u.<uniform>" (KailashUniformsTest checks the
      * names against the shader's struct).
@@ -158,7 +151,7 @@ internal class KailashRenderer private constructor(
     }
 
     /** The picture drawn apart and its glow's steps, at one drawable size (made again when it changes). */
-    private class Scratch(val scene: Target, val near: Target, val nearBlur: Target, val far: Target, val farBlur: Target) {
+    private class Scratch(val scene: SkyTarget, val near: SkyTarget, val nearBlur: SkyTarget, val far: SkyTarget, val farBlur: SkyTarget) {
         val targets get() = listOf(scene, near, nearBlur, far, farBlur)
     }
 
@@ -174,17 +167,17 @@ internal class KailashRenderer private constructor(
     ): Boolean {
         val scratch = scratch(w, h) ?: return false
         val atlas = stormAtlas?.takeUnless { it.isReleased }
-        pass(scratch.scene)
+        scratch.scene.begin()
         encode(clock, w.toDouble(), h.toDouble(), light, atlas, reveal)
         // its bright light at a quarter of its size, blurred both ways (σ 3 px there ≈ 12 on the screen)
         val scene = scratch.scene
         val near = scratch.near
         val far = scratch.far
-        pass(near)
+        near.begin()
         run(bright, near.texelX, near.texelY, scene.texelX, scene.texelY, scene)
         blurGlow(near, scratch.nearBlur, sigma = 3f)
         // and at an eighth, wider (σ 4 px there ≈ 32 on the screen)
-        pass(far)
+        far.begin()
         run(bright, far.texelX, far.texelY, near.texelX * 0.5f, near.texelY * 0.5f, near, threshold = -1f)
         blurGlow(far, scratch.farBlur, sigma = 4f)
         // back to the view's own surface, as SkyContext.present left it, after the offscreen passes
@@ -210,14 +203,14 @@ internal class KailashRenderer private constructor(
     /** The offscreen targets at `w` × `h` px in the glow's format; null (with none kept) if one can't be made. */
     private fun makeScratch(w: Int, h: Int): Scratch? {
         val made = listOf(
-            target(w, h, GLES30.GL_RGBA8, GLES30.GL_UNSIGNED_BYTE),
-            target(w / 4, h / 4, glowFormat.internal, glowFormat.type),
-            target(w / 4, h / 4, glowFormat.internal, glowFormat.type),
-            target(w / 8, h / 8, glowFormat.internal, glowFormat.type),
-            target(w / 8, h / 8, glowFormat.internal, glowFormat.type),
+            SkyTarget.create(w, h, GLES30.GL_RGBA8, GLES30.GL_UNSIGNED_BYTE),
+            SkyTarget.create(w / 4, h / 4, glowFormat.internal, glowFormat.type),
+            SkyTarget.create(w / 4, h / 4, glowFormat.internal, glowFormat.type),
+            SkyTarget.create(w / 8, h / 8, glowFormat.internal, glowFormat.type),
+            SkyTarget.create(w / 8, h / 8, glowFormat.internal, glowFormat.type),
         )
         if (made.any { it == null }) {
-            made.filterNotNull().forEach { delete(it) }
+            made.filterNotNull().forEach(SkyTarget::release)
             Log.w(TAG, "Kailash's offscreen targets couldn't be made at $w × $h in ${glowFormat.name}")
             return null
         }
@@ -225,26 +218,15 @@ internal class KailashRenderer private constructor(
         return Scratch(scene, near, nearBlur, far, farBlur)
     }
 
-    private fun delete(scratch: Scratch) = scratch.targets.forEach { delete(it) }
-
-    /**
-     * Starts an offscreen pass into `target`. Each covers its whole target, so its old contents are dropped first
-     * (Metal's `loadAction = .dontCare`): a tiling GPU (Mali, Adreno, PowerVR) then doesn't load them from memory
-     * before drawing.
-     */
-    private fun pass(target: Target) {
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, target.framebuffer)
-        GLES30.glInvalidateFramebuffer(GLES30.GL_FRAMEBUFFER, 1, COLOR, 0)
-        GLES30.glViewport(0, 0, target.width, target.height)
-    }
+    private fun delete(scratch: Scratch) = scratch.targets.forEach(SkyTarget::release)
 
     /**
      * One of the bloom's passes, with Kailash.metal's BloomU (`b`: the target's texel and the step, across and down),
      * reading `source` (and, for the compose pass, `near` and `far`) on the units its samplers point at.
      */
     private fun run(
-        bloom: Bloom, texelX: Float, texelY: Float, stepX: Float, stepY: Float, source: Target,
-        near: Target? = null, far: Target? = null, threshold: Float = 0f, sigma: Float = 0f, bottomShade: Float = 0f,
+        bloom: Bloom, texelX: Float, texelY: Float, stepX: Float, stepY: Float, source: SkyTarget,
+        near: SkyTarget? = null, far: SkyTarget? = null, threshold: Float = 0f, sigma: Float = 0f, bottomShade: Float = 0f,
     ) {
         GLES30.glUseProgram(bloom.program)
         GLES30.glUniform2f(bloom[BloomField.TEXEL], texelX, texelY)
@@ -258,10 +240,10 @@ internal class KailashRenderer private constructor(
         SkyContext.drawFullScreen()
     }
 
-    private fun blurGlow(texture: Target, scratch: Target, sigma: Float) {
-        pass(scratch)
+    private fun blurGlow(texture: SkyTarget, scratch: SkyTarget, sigma: Float) {
+        scratch.begin()
         run(blur, scratch.texelX, scratch.texelY, texture.texelX, 0f, texture, sigma = sigma)
-        pass(texture)
+        texture.begin()
         run(blur, texture.texelX, texture.texelY, 0f, scratch.texelY, scratch, sigma = sigma)
     }
 
@@ -319,7 +301,6 @@ internal class KailashRenderer private constructor(
         private const val TAG = SKY_LOG
 
         /** A target's one attachment, its colour: what each pass drops before drawing. */
-        private val COLOR = intArrayOf(GLES30.GL_COLOR_ATTACHMENT0)
 
         /** Kailash.metal's textures, in its order. */
         private val LAYERS = listOf(
@@ -378,35 +359,16 @@ internal class KailashRenderer private constructor(
          * them complete); otherwise bytes.
          */
         private fun glowFormat(): GlowFormat {
-            val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty().split(' ')
-            if ("GL_EXT_color_buffer_half_float" !in extensions && "GL_EXT_color_buffer_float" !in extensions) {
+            if (!SkyTarget.supportsHalfFloat()) {
                 Log.w(TAG, "No half-float targets: Kailash's glow is kept in 8 bits")
                 return GlowFormat.BYTES
             }
-            val probe = target(1, 1, GlowFormat.HALF_FLOAT.internal, GlowFormat.HALF_FLOAT.type) ?: run {
+            val probe = SkyTarget.create(1, 1, GlowFormat.HALF_FLOAT.internal, GlowFormat.HALF_FLOAT.type) ?: run {
                 Log.w(TAG, "Half-float targets aren't complete: Kailash's glow is kept in 8 bits")
                 return GlowFormat.BYTES
             }
-            delete(probe)
+            probe.release()
             return GlowFormat.HALF_FLOAT
-        }
-
-        private fun target(w: Int, h: Int, internal: Int, type: Int): Target? {
-            val width = max(w, 1)
-            val height = max(h, 1)
-            val texture = SkyContext.linearTexture()
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, internal, width, height, 0, GLES30.GL_RGBA, type, null)
-            val framebuffer = IntArray(1).also { GLES30.glGenFramebuffers(1, it, 0) }[0]
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
-            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texture, 0)
-            val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-            if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) {
-                GLES30.glDeleteFramebuffers(1, intArrayOf(framebuffer), 0)
-                GLES30.glDeleteTextures(1, intArrayOf(texture), 0)
-                return null
-            }
-            return Target(texture, framebuffer, width, height)
         }
 
         /**
@@ -415,10 +377,6 @@ internal class KailashRenderer private constructor(
          */
         private fun location(program: Int, uniform: String): Int = GLES30.glGetUniformLocation(program, uniform)
 
-        private fun delete(target: Target) {
-            GLES30.glDeleteFramebuffers(1, intArrayOf(target.framebuffer), 0)
-            GLES30.glDeleteTextures(1, intArrayOf(target.texture), 0)
-        }
 
         // ---- The storm atlas
 

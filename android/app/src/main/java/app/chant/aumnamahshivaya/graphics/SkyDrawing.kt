@@ -100,7 +100,7 @@ internal class SkyView(
     enum class Opacity { OPAQUE, TRANSLUCENT }
 
     /** The sky's buffer can be smaller than its view when the view contains artwork alone. */
-    enum class Resolution(val scale: Float) { NATIVE(1f), ARTWORK(0.75f) }
+    enum class Resolution(val scale: Float) { NATIVE(1f), ARTWORK(2f / 3f) }
 
     /** Whether the app is in front, as iOS's AppActivity follows it. */
     private enum class Activity { ACTIVE, INACTIVE }

@@ -7,6 +7,7 @@ import android.opengl.GLES30
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
 
 /**
  * Draws the sky and the mantra's words (the GLSL port of Kindle.metal, android/app/src/main/shaders) for the screens'
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 internal class KindleRenderer private constructor(
     private val aum: AumTuning,
     private val program: SkyProgram,
+    private val compositeProgram: SkyProgram?,
     private val speckProgram: SkyProgram,
     private val frames: IntArray,
     private val rest: Int,
@@ -30,8 +32,13 @@ internal class KindleRenderer private constructor(
     /** KindleU and TextU in the painting's program, and TextU in the specks': their locations looked up once. */
     private val u = UniformFields(program, "u", KindleUniforms.entries)
     private val rimOnlyLocation = program.location("rimOnly")
+    private val capturePainting = program.location("capturePainting")
     private val text = TextFields(program, "text")
     private val speckText = TextFields(speckProgram, "t")
+    private val compositeText = compositeProgram?.let { TextFields(it, "text") }
+    private val compositeDim = compositeProgram?.location("dim") ?: -1
+    private var painting: SkyTarget? = null
+    private var paintingUnavailable = false
 
     init {
         GLES30.glBindVertexArray(speckVertices)
@@ -48,6 +55,11 @@ internal class KindleRenderer private constructor(
         for (i in 0 until 5) program.sampler("layer[$i]", LAYERS + i)
         program.sampler("rest", REST)
         GLES30.glUniform2f(program.location("restingBand"), restingBand.first.toFloat(), (restingBand.last + 1).toFloat())
+        compositeProgram?.let {
+            GLES30.glUseProgram(it.name)
+            it.sampler("painting", PAINTING)
+            it.sampler("atlas", ATLAS)
+        }
         GLES30.glUseProgram(0)
     }
 
@@ -55,7 +67,57 @@ internal class KindleRenderer private constructor(
      * `w`, `h`: drawable px; the linga's foot sits at `baseY` and the words' baseline at `titleY` (fractions of the
      * height), centred. Kindle.metal's KindleU and TextU are set field by field, as iOS's encode sets them.
      */
-    fun draw(l: KindleLight, w: Double, h: Double, baseY: Double, titleY: Double) {
+    fun draw(l: KindleLight, w: Int, h: Int, baseY: Double, titleY: Double, resolution: SkyView.Resolution) {
+        val composite = compositeProgram
+        val fields = compositeText
+        val target = if (resolution == SkyView.Resolution.NATIVE && composite != null && !l.isStill) {
+            sessionPainting(w, h)
+        } else null
+        if (target != null && composite != null && fields != null) {
+            target.begin()
+            paint(l, target.width.toDouble(), target.height.toDouble(), baseY, titleY, capture = true)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glViewport(0, 0, w, h)
+            GLES30.glUseProgram(composite.name)
+            GLES30.glUniform1f(compositeDim, l.dim.toFloat())
+            setText(fields, l, w.toDouble(), h.toDouble(), titleY)
+            SkyContext.bindTexture(PAINTING, target.texture)
+            SkyContext.bindTexture(ATLAS, atlas.texture)
+            SkyContext.drawFullScreen()
+        } else {
+            paint(l, w.toDouble(), h.toDouble(), baseY, titleY, capture = false)
+        }
+
+        if (l.words.none { it.formed > 0.001f && it.gone < 0.999f }) return
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE)
+        GLES30.glUseProgram(speckProgram.name)
+        setText(speckText, l, w.toDouble(), h.toDouble(), titleY)
+        GLES30.glBindVertexArray(speckVertices)
+        GLES30.glDrawArrays(GLES30.GL_POINTS, 0, atlas.speckCount)
+        GLES30.glBindVertexArray(0)
+    }
+
+    private fun sessionPainting(w: Int, h: Int): SkyTarget? {
+        if (paintingUnavailable) return null
+        val scale = SkyView.Resolution.ARTWORK.scale
+        val width = (w * scale).roundToInt().coerceAtLeast(1)
+        val height = (h * scale).roundToInt().coerceAtLeast(1)
+        painting?.let { if (it.width == width && it.height == height) return it }
+        releasePainting()
+        return SkyTarget.create(width, height, GLES30.GL_RGBA16F, GLES30.GL_HALF_FLOAT).also {
+            painting = it
+            paintingUnavailable = it == null
+            if (it == null) Log.w(TAG, "Aum's reduced painting buffer is unavailable; using the window framebuffer")
+        }
+    }
+
+    fun releasePainting() {
+        painting?.release()
+        painting = null
+    }
+
+    private fun paint(l: KindleLight, w: Double, h: Double, baseY: Double, titleY: Double, capture: Boolean) {
         val rimOnly = l.isRimAlone && l.progress == 0.0 &&
             l.words.none { it.formed >= 0.001f && it.gone <= 0.999f }
         val placed = placement(aum, w, h, baseY)
@@ -93,24 +155,18 @@ internal class KindleRenderer private constructor(
         GLES30.glUseProgram(program.name)
         u.upload()
         GLES30.glUniform1i(rimOnlyLocation, if (rimOnly) 1 else 0)
+        GLES30.glUniform1i(capturePainting, if (capture) 1 else 0)
         SkyContext.bindTexture(MARKS, marks)
         SkyContext.bindTexture(REST, rest)
         if (!rimOnly) {
-            setText(text, l, w, h, titleY)
+            if (!capture) {
+                setText(text, l, w, h, titleY)
+                SkyContext.bindTexture(ATLAS, atlas.texture)
+            }
             SkyContext.bindTexture(MAP, map)
-            SkyContext.bindTexture(ATLAS, atlas.texture)
             for (i in 0 until 5) SkyContext.bindTexture(LAYERS + i, frames[i])
         }
         SkyContext.drawFullScreen()
-
-        if (rimOnly || l.words.none { it.formed > 0.001f && it.gone < 0.999f }) return
-        GLES30.glEnable(GLES30.GL_BLEND)                                     // the specks, added on
-        GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE)
-        GLES30.glUseProgram(speckProgram.name)
-        setText(speckText, l, w, h, titleY)
-        GLES30.glBindVertexArray(speckVertices)
-        GLES30.glDrawArrays(GLES30.GL_POINTS, 0, atlas.speckCount)
-        GLES30.glBindVertexArray(0)
     }
 
     /** TextU in one program (its name there `name`): the words' vec4s and its float fields, looked up once. */
@@ -253,6 +309,7 @@ internal class KindleRenderer private constructor(
 
         /** The painting's texture units, as iOS's encode indexes its fragment textures. */
         private const val MAP = 0
+        private const val PAINTING = 0 // the composite program reuses the map's unit
         private const val MARKS = 1
         private const val ATLAS = 2
         private const val LAYERS = 3
@@ -387,6 +444,9 @@ internal class KindleRenderer private constructor(
             return KindleRenderer(
                 aum = parts.aum,
                 program = program,
+                compositeProgram = if (SkyTarget.supportsHalfFloat()) {
+                    SkyContext.skyProgram(assets, "kindleVertex.vert", "kindleCompose.frag")
+                } else null,
                 speckProgram = speckProgram,
                 frames = parts.layers,
                 rest = parts.rest,

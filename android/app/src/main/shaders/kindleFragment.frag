@@ -12,6 +12,7 @@ uniform sampler2D atlas;
 uniform sampler2D layer[5];
 uniform sampler2D rest;
 uniform bool rimOnly;
+uniform bool capturePainting;
 uniform vec2 restingBand; // lit rows and halo, in image pixels
 
 out vec4 fragColor;
@@ -92,8 +93,9 @@ float paintingEdge(vec2 uv) {
          * smoothstep(0.0, 0.03, uv.x) * (1.0 - smoothstep(0.97, 1.0, uv.x));
 }
 
-vec4 finishColor(vec3 col, vec2 sp) {
-    return vec4(toSRGB(softclip(col)) + (hash(sp) - 0.5) / 255.0, 1.0);
+vec4 paintOutput(vec3 painting, vec2 sp) {
+    if (capturePainting) return vec4(painting, 1.0);
+    return finishColor(mantra(painting, sp, text, atlas) * (1.0 - 0.92 * u.dim), sp);
 }
 
 const float SPLASH_MAX_SPEED = 220.0;
@@ -128,8 +130,7 @@ void main() {
     // words; nothing else is worked out at all
     vec3 rimStill = u.quiet > 0.001 ? sampleS(rest, p / vec2(u.iw, u.ih)).rgb * u.quietRim * vignette : vec3(0.0);
     if (u.quiet >= 0.999) {
-        vec3 col = mantra(rimStill, sp, text, atlas) * (1.0 - 0.92 * u.dim);
-        fragColor = finishColor(col, sp);
+        fragColor = paintOutput(rimStill, sp);
         return;
     }
     float BEAM_X = u.impactX, BEAM_TOP = u.impactY;
@@ -157,7 +158,7 @@ void main() {
         vec3 aura = paintedAura(p, still, uv, dir, rH, rim, stone, vec3(0.0));
         float gain = u.gain * ambientLight(still, t);
         vec3 painted = (aura * gain * paintingEdge(uv)) * vignette;
-        fragColor = finishColor(painted * (1.0 - 0.92 * u.dim), sp);
+        fragColor = capturePainting ? vec4(painted, 1.0) : finishColor(painted * (1.0 - 0.92 * u.dim), sp);
         return;
     }
     // when the drop has struck, one soft pulse runs slowly out from the point of impact through the aura's light, a
@@ -380,6 +381,5 @@ void main() {
 
     float edge = paintingEdge(uv);
     vec3 painted = (c * gain * edge + streamLight * u.gain) * vignette;
-    vec3 col = mantra(mix(painted, rimStill, u.quiet), sp, text, atlas) * (1.0 - 0.92 * u.dim);
-    fragColor = finishColor(col, sp);
+    fragColor = paintOutput(mix(painted, rimStill, u.quiet), sp);
 }

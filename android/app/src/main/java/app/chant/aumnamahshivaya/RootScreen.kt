@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.chant.aumnamahshivaya.animation.easeInOut
 import app.chant.aumnamahshivaya.chant.Chant
+import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.playback.PlaybackClock
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantSession.Phase
@@ -71,7 +72,10 @@ internal fun RootScreen(
         ) { shown ->
             CompositionLocalProvider(LocalInk provides InkPalette.of(shown.chant), LocalIndication provides PlainButton) {
                 when (shown) {
-                    is Phase.Setup -> SetupScreen(shown, controls, opening, openingTaken, debugLaunch, debugLaunchShown)
+                    is Phase.Setup -> SetupScreen(
+                        shown, controls, opening, openingTaken, debugLaunch, debugLaunchShown,
+                        skyPlayback = if (phase is Phase.Setup) Playback.PLAYING else Playback.PAUSED,
+                    )
                     is Phase.Closing -> ClosingScreen(shown.result, controls)
                     is Phase.Live -> SessionScreen(shown.run, shown, elapsed, controls, debugLaunch)
                 }

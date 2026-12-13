@@ -25,8 +25,6 @@ import java.util.concurrent.FutureTask
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 
 /** The skies' log tag: the GL in use, each renderer and the storm atlas ready, frames shown (debug), and failures. */
 internal const val SKY_LOG = "Sky"
@@ -469,7 +467,7 @@ internal class UniformFields<F : Enum<F>>(program: SkyProgram, prefix: String, f
 
 /**
  * Something made once on the sky's GL thread, the first time it is asked for (with the context current): kept once
- * made, and not tried again if it couldn't be. Its being settled can be awaited from any thread.
+ * made, and not tried again if it couldn't be.
  */
 internal class GlOnce<T : Any> {
     private sealed interface State<out T> {
@@ -478,22 +476,9 @@ internal class GlOnce<T : Any> {
         class Ready<T>(val value: T) : State<T>
         data object Failed : State<Nothing>
 
-        /** Made, or couldn't be. */
-        val isSettled: Boolean get() = this is Ready || this == Failed
     }
 
-    private val states = MutableStateFlow<State<T>>(State.NotYet)
-
-    private var state: State<T>
-        get() = states.value
-        set(value) {
-            states.value = value
-        }
-
-    /** Returns once it has been made, or couldn't be (at once if it has). */
-    suspend fun settled() {
-        states.first { it.isSettled }
-    }
+    private var state: State<T> = State.NotYet
 
     /** It, if it has been made. */
     val ready: T? get() = (state as? State.Ready)?.value
