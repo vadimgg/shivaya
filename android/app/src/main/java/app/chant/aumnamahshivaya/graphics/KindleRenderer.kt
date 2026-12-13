@@ -18,6 +18,7 @@ internal class KindleRenderer private constructor(
     private val aum: AumTuning,
     private val program: SkyProgram,
     private val compositeProgram: SkyProgram?,
+    private val frameDetails: FrameDetails?,
     private val speckProgram: SkyProgram,
     private val frames: IntArray,
     private val rest: Int,
@@ -33,10 +34,14 @@ internal class KindleRenderer private constructor(
     private val u = UniformFields(program, "u", KindleUniforms.entries)
     private val rimOnlyLocation = program.location("rimOnly")
     private val capturePainting = program.location("capturePainting")
+    private val captureDisplay = program.location("captureDisplay")
+    private val useFrameDetails = program.location("useFrameDetails")
     private val text = TextFields(program, "text")
     private val speckText = TextFields(speckProgram, "t")
     private val compositeText = compositeProgram?.let { TextFields(it, "text") }
     private val compositeDim = compositeProgram?.location("dim") ?: -1
+    private val compositeDisplay = compositeProgram?.location("useDisplayPainting") ?: -1
+    private val compositeWords = compositeProgram?.location("wordsVisible") ?: -1
     private var painting: SkyTarget? = null
     private var paintingUnavailable = false
 
@@ -54,10 +59,12 @@ internal class KindleRenderer private constructor(
         program.sampler("atlas", ATLAS)
         for (i in 0 until 5) program.sampler("layer[$i]", LAYERS + i)
         program.sampler("rest", REST)
+        program.sampler("frameDetails", FRAME_DETAILS)
         GLES30.glUniform2f(program.location("restingBand"), restingBand.first.toFloat(), (restingBand.last + 1).toFloat())
         compositeProgram?.let {
             GLES30.glUseProgram(it.name)
             it.sampler("painting", PAINTING)
+            it.sampler("displayPainting", DISPLAY_PAINTING)
             it.sampler("atlas", ATLAS)
         }
         GLES30.glUseProgram(0)
@@ -73,22 +80,36 @@ internal class KindleRenderer private constructor(
         val target = if (resolution == SkyView.Resolution.NATIVE && composite != null && !l.isStill) {
             sessionPainting(w, h)
         } else null
+        val detailsTexture = if (!l.isStill && (l.presence + l.resting >= 0.001 || l.fall > l.dropTime)) {
+            frameDetails?.draw(l, aum.dropImpact[1].toFloat())
+        } else null
         if (target != null && composite != null && fields != null) {
             target.begin()
-            paint(l, target.width.toDouble(), target.height.toDouble(), baseY, titleY, capture = true)
+            paint(l, target.width.toDouble(), target.height.toDouble(), baseY, titleY, target, detailsTexture)
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
             GLES30.glViewport(0, 0, w, h)
             GLES30.glUseProgram(composite.name)
             GLES30.glUniform1f(compositeDim, l.dim.toFloat())
+            GLES30.glUniform1i(compositeDisplay, if (target.displayTexture != 0) 1 else 0)
+            val wordsVisible = l.words.any { it.formed >= 0.001f && it.gone <= 0.999f }
+            GLES30.glUniform1i(compositeWords, if (wordsVisible) 1 else 0)
             setText(fields, l, w.toDouble(), h.toDouble(), titleY)
             SkyContext.bindTexture(PAINTING, target.texture)
+            SkyContext.bindTexture(DISPLAY_PAINTING, target.displayTexture)
             SkyContext.bindTexture(ATLAS, atlas.texture)
             SkyContext.drawFullScreen()
         } else {
-            paint(l, w.toDouble(), h.toDouble(), baseY, titleY, capture = false)
+            if (detailsTexture != null) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glViewport(0, 0, w, h)
+            }
+            paint(l, w.toDouble(), h.toDouble(), baseY, titleY, null, detailsTexture)
         }
 
-        if (l.words.none { it.formed > 0.001f && it.gone < 0.999f }) return
+        val movingWord = l.words.any {
+            it.formed > 0.001f && it.gone < 0.999f && (it.formed < 1f || it.devanagari < 1f || it.gone > 0f)
+        }
+        if (!movingWord) return
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE)
         GLES30.glUseProgram(speckProgram.name)
@@ -100,12 +121,15 @@ internal class KindleRenderer private constructor(
 
     private fun sessionPainting(w: Int, h: Int): SkyTarget? {
         if (paintingUnavailable) return null
-        val scale = SkyView.Resolution.ARTWORK.scale
+        // Keep the expensive lighting pass bounded on tall displays. Words and specks still draw at window resolution.
+        val scale = minOf(SkyView.Resolution.ARTWORK.scale, SESSION_PAINTING_HEIGHT.toFloat() / h)
         val width = (w * scale).roundToInt().coerceAtLeast(1)
         val height = (h * scale).roundToInt().coerceAtLeast(1)
         painting?.let { if (it.width == width && it.height == height) return it }
         releasePainting()
-        return SkyTarget.create(width, height, GLES30.GL_RGBA16F, GLES30.GL_HALF_FLOAT).also {
+        val target = SkyTarget.create(width, height, GLES30.GL_RGBA16F, GLES30.GL_HALF_FLOAT, withDisplayColor = true)
+            ?: SkyTarget.create(width, height, GLES30.GL_RGBA16F, GLES30.GL_HALF_FLOAT)
+        return target.also {
             painting = it
             paintingUnavailable = it == null
             if (it == null) Log.w(TAG, "Aum's reduced painting buffer is unavailable; using the window framebuffer")
@@ -117,7 +141,9 @@ internal class KindleRenderer private constructor(
         painting = null
     }
 
-    private fun paint(l: KindleLight, w: Double, h: Double, baseY: Double, titleY: Double, capture: Boolean) {
+    private fun paint(
+        l: KindleLight, w: Double, h: Double, baseY: Double, titleY: Double, target: SkyTarget?, detailsTexture: Int?,
+    ) {
         val rimOnly = l.isRimAlone && l.progress == 0.0 &&
             l.words.none { it.formed >= 0.001f && it.gone <= 0.999f }
         val placed = placement(aum, w, h, baseY)
@@ -155,11 +181,14 @@ internal class KindleRenderer private constructor(
         GLES30.glUseProgram(program.name)
         u.upload()
         GLES30.glUniform1i(rimOnlyLocation, if (rimOnly) 1 else 0)
-        GLES30.glUniform1i(capturePainting, if (capture) 1 else 0)
+        GLES30.glUniform1i(capturePainting, if (target != null) 1 else 0)
+        GLES30.glUniform1i(captureDisplay, if (target != null && target.displayTexture != 0) 1 else 0)
+        GLES30.glUniform1i(useFrameDetails, if (detailsTexture != null) 1 else 0)
+        SkyContext.bindTexture(FRAME_DETAILS, detailsTexture ?: 0)
         SkyContext.bindTexture(MARKS, marks)
         SkyContext.bindTexture(REST, rest)
         if (!rimOnly) {
-            if (!capture) {
+            if (target == null) {
                 setText(text, l, w, h, titleY)
                 SkyContext.bindTexture(ATLAS, atlas.texture)
             }
@@ -167,6 +196,41 @@ internal class KindleRenderer private constructor(
             for (i in 0 until 5) SkyContext.bindTexture(LAYERS + i, frames[i])
         }
         SkyContext.drawFullScreen()
+    }
+
+    /** The first row holds angular noise. The second holds the endpoints and brightness of each splash streak. */
+    private class FrameDetails(private val program: SkyProgram, private val target: SkyTarget) {
+        private val sampleTime = program.location("sampleTime")
+        private val geometry = program.location("geometry")
+
+        fun draw(light: KindleLight, impactY: Float): Int {
+            target.begin()
+            GLES30.glUseProgram(program.name)
+            GLES30.glUniform4f(
+                sampleTime, (light.clock % 3600).toFloat(), (light.energy % 3600).toFloat(),
+                (light.fall - light.dropTime).toFloat(), light.seed.toFloat(),
+            )
+            GLES30.glUniform2f(geometry, target.width.toFloat(), impactY)
+            SkyContext.drawFullScreen()
+            return target.texture
+        }
+
+        companion object {
+            private const val SAMPLES = 1024
+
+            fun create(assets: AssetManager): FrameDetails? {
+                val target = SkyTarget.create(SAMPLES, 2, GLES30.GL_RGBA16F, GLES30.GL_HALF_FLOAT) ?: return null
+                val program = SkyContext.skyProgram(assets, "kindleVertex.vert", "kindleFrame.frag")
+                if (program == null) {
+                    target.release()
+                    return null
+                }
+                SkyContext.bindTexture(FRAME_DETAILS, target.texture)
+                // Bilinear samples straddling the ends of the row must wrap across the same direction.
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
+                return FrameDetails(program, target)
+            }
+        }
     }
 
     /** TextU in one program (its name there `name`): the words' vec4s and its float fields, looked up once. */
@@ -310,11 +374,14 @@ internal class KindleRenderer private constructor(
         /** The painting's texture units, as iOS's encode indexes its fragment textures. */
         private const val MAP = 0
         private const val PAINTING = 0 // the composite program reuses the map's unit
+        private const val DISPLAY_PAINTING = 1 // and the marks' unit
         private const val MARKS = 1
         private const val ATLAS = 2
         private const val LAYERS = 3
         private const val RESTING_INDEX = 5
         private const val REST = 8
+        private const val FRAME_DETAILS = 9
+        private const val SESSION_PAINTING_HEIGHT = 1080
 
         /** Where the painting lies: drawable px = (x, y) + image px × scale. */
         private class Placement(val x: Double, val y: Double, val scale: Double)
@@ -441,12 +508,14 @@ internal class KindleRenderer private constructor(
                 parts.release()
                 return null
             }
+            val halfFloat = SkyTarget.supportsHalfFloat()
             return KindleRenderer(
                 aum = parts.aum,
                 program = program,
-                compositeProgram = if (SkyTarget.supportsHalfFloat()) {
+                compositeProgram = if (halfFloat) {
                     SkyContext.skyProgram(assets, "kindleVertex.vert", "kindleCompose.frag")
                 } else null,
+                frameDetails = if (halfFloat) FrameDetails.create(assets) else null,
                 speckProgram = speckProgram,
                 frames = parts.layers,
                 rest = parts.rest,

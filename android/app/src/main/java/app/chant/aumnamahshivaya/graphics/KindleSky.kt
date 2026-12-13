@@ -20,6 +20,7 @@ import app.chant.aumnamahshivaya.theme.Stage
 internal fun KindleSky(
     playback: Playback = Playback.PLAYING,
     resolution: SkyView.Resolution = SkyView.Resolution.NATIVE,
+    maxFramesPerSecond: Int = 60,
     light: () -> KindleLight,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -30,7 +31,7 @@ internal fun KindleSky(
             SkyView(context, lifecycle, resolution = resolution).apply {
                 frame = {
                     val l = current()
-                    SkyView.Frame(l.frameKey, l.framesPerSecond) { width, height ->
+                    SkyView.Frame(l.frameKey, minOf(l.framesPerSecond, maxFramesPerSecond)) { width, height ->
                         val renderer = KindleSkyRenderer.made(app) ?: return@Frame KindleSkyRenderer.missing
                         renderer.draw(l, width, height, Stage.kindleY, Stage.sessionWordY, resolution)
                         SkyView.Drawn.DRAWN

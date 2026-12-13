@@ -131,6 +131,24 @@ internal data class KindleLight(
     companion object {
         /** Three words, none formed yet. */
         val noWords = List(3) { Word(0f, 0f, 0f) }
+        private val heldWords = noWords.indices.map { active ->
+            noWords.mapIndexed { index, empty -> if (index == active) Word(1f, 0f, 1f) else empty }
+        }
+
+        /** A fixed rim and the current word, held until the next audio cue. */
+        fun held(timings: AumTuning.Timings, timeline: ChantTimeline, at: Double, dim: Double): KindleLight {
+            val cycle = timeline.cycle(at)
+            val words = when {
+                cycle == null || at >= cycle.voiceEnd -> noWords
+                at < cycle.namah -> heldWords[0]
+                at < cycle.shivaya -> heldWords[1]
+                else -> heldWords[2]
+            }
+            return KindleLight(
+                dropTop = timings.sessionDropTop, quiet = 1.0, quietRim = 0.8, dim = dim,
+                dropTime = timings.fallTime, hang = timings.hang, pull = timings.pull, words = words,
+            )
+        }
 
         // The session
 

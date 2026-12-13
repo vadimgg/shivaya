@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +82,9 @@ private typealias Metrics = Tokens.Layout.Session
 // TODO: [tokens] The session's four fades (Motion.paused, still, controls, notice) now share one value, 0.8 s: fold them
 //  into one key in shared/theme/tokens.json (`fade`) once iOS's SessionView reads it, on both platforms.
 private typealias Motion = Tokens.Motion.Session
+
+private fun sessionFade(mode: Mode, duration: Double) =
+    if (mode == Mode.VISUALS) easeInOut<Float>(duration) else snap<Float>()
 
 /**
  * The controls after a tap: hidden, or shown until a moment (`System.nanoTime`; each touch sets it a few seconds on;
@@ -161,9 +165,11 @@ internal fun SessionScreen(
     }
 
     // read here only as it changes, so the screen around the overlay isn't composed again at each of its steps
-    val dimmed by remember(controls) { derivedStateOf { controls.display(at = elapsed.value).mode == Mode.DIMMED } }
+    val mode by remember(controls, elapsed) { derivedStateOf { controls.display(at = elapsed.value).mode } }
+    val picture by remember(controls, elapsed) { derivedStateOf { controls.display(at = elapsed.value).picture } }
     val veil by animateFloatAsState(
-        if (playback == Playback.PAUSED) Tokens.Color.Veil.paused.toFloat() else 0f, easeInOut(Motion.paused), label = "veil",
+        if (playback == Playback.PAUSED) Tokens.Color.Veil.paused.toFloat() else 0f,
+        sessionFade(mode, Motion.paused), label = "veil",
     )
 
     // TalkBack's way to the screen's tap, so the hidden controls (and with them Pause and End & Return) can be reached
@@ -176,11 +182,12 @@ internal fun SessionScreen(
                 else Modifier.semantics { onClick(if (controlsShown) "Hide controls" else "Show controls") { tap(); true } },
             ),
     ) {
-        Sky(run, playback, dimmed, controls)
+        Sky(run, playback, mode, picture, controls)
         if (run.chant == Chant.SHIVA_SHIVA) {
             ShivaLyrics(run.timeline, playback) {
                 val now = controls.elapsed
-                ShivaLyrics.Sample(now, controls.display(at = now).dim)
+                val display = controls.display(at = now)
+                ShivaLyrics.Sample(now, display.dim, animated = display.mode == Mode.VISUALS)
             }
         }
 
@@ -188,7 +195,7 @@ internal fun SessionScreen(
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color.Black))
 
         Overlay(
-            run, phase, elapsed, controls, controlsShown, maxWidth, maxHeight,
+            run, phase, elapsed, controls, mode, controlsShown, maxWidth, maxHeight,
             showControls = ::showControls, hideControls = { shownControls = Controls.Hidden }, tap = ::tap,
         )
     }
@@ -205,6 +212,7 @@ private fun Overlay(
     phase: Phase,
     elapsed: State<Double>,
     controls: ChantControls,
+    mode: Mode,
     controlsShown: Boolean,
     width: Dp,
     height: Dp,
@@ -215,24 +223,22 @@ private fun Overlay(
     val ink = LocalInk.current
     val density = LocalDensity.current
     val playback = phase.playback
-    // read only as they change: a step of the time composes again only the count and the time left, which read it
-    val mode by remember(controls) { derivedStateOf { controls.display(at = elapsed.value).mode } }
     val settling by remember(controls) {
         derivedStateOf { controls.display(at = elapsed.value).notice == SessionDisplay.Notice.SETTLING }
     }
     val notice = playback == Playback.PLAYING && settling
     // its fade read only as it is drawn, so the overlay isn't composed again at each of its frames
     val noticeShown = remember { Animatable(0f) }
-    LaunchedEffect(notice) { noticeShown.animateTo(if (notice) 1f else 0f, easeInOut(Motion.notice)) }
+    LaunchedEffect(notice, mode) { noticeShown.animateTo(if (notice) 1f else 0f, sessionFade(mode, Motion.notice)) }
     val bottomInset = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
 
-    Crossfade(playback, Modifier.fillMaxSize(), easeInOut(Motion.paused), label = "playback") { shown ->
+    Crossfade(playback, Modifier.fillMaxSize(), sessionFade(mode, Motion.paused), label = "playback") { shown ->
         Box(
             Modifier.fillMaxSize().padding(bottom = bottomInset + Metrics.bottom.dp),
             contentAlignment = Alignment.BottomCenter,
         ) {
             when (shown) {
-                Playback.PAUSED -> Paused(run, elapsed, (phase as? Phase.Paused)?.failure, controls, showControls)
+                Playback.PAUSED -> Paused(run, elapsed, (phase as? Phase.Paused)?.failure, controls, showControls, mode)
                 Playback.PLAYING -> Playing(run, elapsed, mode, controls, controlsShown, showControls, hideControls, tap)
             }
         }
@@ -268,10 +274,10 @@ private fun Playing(
     val still = mode != Mode.VISUALS
     val dimmed by animateFloatAsState(
         if (mode == Mode.DIMMED) Emphasis.dimmedControls.toFloat() else 1f,
-        easeInOut(SessionDisplay.dimFade), label = "dimmed",
+        sessionFade(mode, SessionDisplay.dimFade), label = "dimmed",
     )
-    val shown by animateFloatAsState(if (controlsShown) 1f else 0f, easeInOut(Motion.controls), label = "controls")
-    val stillShown by animateFloatAsState(if (still) 1f else 0f, easeInOut(Motion.still), label = "still")
+    val shown by animateFloatAsState(if (controlsShown) 1f else 0f, sessionFade(mode, Motion.controls), label = "controls")
+    val stillShown by animateFloatAsState(if (still) 1f else 0f, sessionFade(mode, Motion.still), label = "still")
     fun whenShown(action: () -> Unit): () -> Unit = { if (controlsShown) action() else tap() }
 
     Column(Modifier.graphicsLayer { alpha = dimmed }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -286,7 +292,7 @@ private fun Playing(
             RoundButton(ChantIcon.Symbol.PAUSE, Metrics.pauseSize, whenShown { controls.pause(run.id) })
             AnimatedContent(
                 still,
-                transitionSpec = { fadeIn(easeInOut(Motion.still)) togetherWith fadeOut(easeInOut(Motion.still)) },
+                transitionSpec = { fadeIn(sessionFade(mode, Motion.still)) togetherWith fadeOut(sessionFade(mode, Motion.still)) },
                 contentAlignment = Alignment.Center,
                 label = "choices",
             ) { still ->
@@ -314,16 +320,16 @@ private fun Playing(
                 }
             }
         }
-        Count(run, elapsed)
+        Count(run, elapsed, mode)
         TimeLeft(run, elapsed, Modifier.graphicsLayer { alpha = maxOf(shown, stillShown) })
     }
 }
 
 /** The count so far, and the plan's total (CountLabel), composed again only as the count grows. */
 @Composable
-private fun Count(run: ChantSession.Run, elapsed: State<Double>, modifier: Modifier = Modifier) {
+private fun Count(run: ChantSession.Run, elapsed: State<Double>, mode: Mode, modifier: Modifier = Modifier) {
     val recited by remember(run) { derivedStateOf { run.recited(at = elapsed.value) } }
-    CountLabel(recited, run.limit?.count, modifier)
+    CountLabel(recited, run.limit?.count, modifier, animated = mode == Mode.VISUALS)
 }
 
 /** Beneath the count: the time left, or that it plays on; composed again only as its words change. */
@@ -351,6 +357,7 @@ private fun Paused(
     failure: PlaybackFailure?,
     controls: ChantControls,
     showControls: () -> Unit,
+    mode: Mode,
 ) {
     val ink = LocalInk.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -363,7 +370,7 @@ private fun Paused(
             },
             Modifier.padding(top = Metrics.playTop.dp),
         )
-        Count(run, elapsed, Modifier.padding(top = Metrics.countTop.dp))
+        Count(run, elapsed, mode, Modifier.padding(top = Metrics.countTop.dp))
         TimeLeft(run, elapsed)
         CapsuleButton(
             "END & RETURN",
@@ -401,13 +408,17 @@ private fun RoundButton(symbol: ChantIcon.Symbol, size: Double, onClick: () -> U
  * stillness; dimmed beneath a veil. While the visuals have been off from the start, each shows its opening picture.
  */
 @Composable
-private fun Sky(run: ChantSession.Run, playback: Playback, dimmed: Boolean, controls: ChantControls) {
+private fun Sky(run: ChantSession.Run, playback: Playback, mode: Mode, picture: SessionDisplay.Picture, controls: ChantControls) {
     when (run.chant) {
         Chant.AUM_NAMAH_SHIVAYA -> {
             val timings = AumTuning.current(LocalContext.current.assets)?.timings ?: return
-            KindleSky(playback) {
+            // Give the full painting a 33 ms frame budget, keeping the chant's clock independent of drawing.
+            KindleSky(playback, maxFramesPerSecond = 30) {
                 val t = controls.elapsed
                 val display = controls.display(at = t)
+                if (display.mode != Mode.VISUALS && display.stillness >= 1.0) {
+                    return@KindleSky KindleLight.held(timings, run.timeline, t, display.dim)
+                }
                 // the opening picture only once fully still: waking, it follows the chant
                 val picture = if (display.picture == SessionDisplay.Picture.CHANT || display.stillness < 1) {
                     KindleLight.Picture.CHANT
@@ -421,10 +432,16 @@ private fun Sky(run: ChantSession.Run, playback: Playback, dimmed: Boolean, cont
         Chant.SHIVA_SHIVA -> {
             // read as the veil is drawn, so the dim fade composes nothing
             val veil = animateFloatAsState(
-                if (dimmed) Tokens.Color.Veil.shivaDimmed.toFloat() else 0f, easeInOut(SessionDisplay.dimFade),
+                if (mode == Mode.DIMMED) Tokens.Color.Veil.shivaDimmed.toFloat() else 0f,
+                sessionFade(mode, SessionDisplay.dimFade),
                 label = "shivaVeil",
             )
-            ShivaBackdrop({ veil.value }, storm = ShivaBackdrop.Storm.BAKED) {
+            val opening = picture == SessionDisplay.Picture.OPENING
+            ShivaBackdrop(
+                { veil.value },
+                storm = if (opening) ShivaBackdrop.Storm.PAINTED else ShivaBackdrop.Storm.BAKED,
+                playback = if (opening) Playback.PAUSED else Playback.PLAYING,
+            ) {
                 val t = controls.elapsed
                 val display = controls.display(at = t)
                 val artworkTime = if (display.picture == SessionDisplay.Picture.OPENING) 0.0 else t

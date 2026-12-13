@@ -62,6 +62,7 @@ internal class SessionDisplay(run: ChantSession.Run, timings: AumTuning.Timings)
         choice?.let { choice ->
             val still = if (choice.mode == Mode.VISUALS) 0.0 else 1.0
             val dim = if (choice.mode == Mode.DIMMED) 1.0 else 0.0
+            if (picture == Picture.OPENING) return Sample(choice.mode, stillness = still, dim = dim, picture = picture)
             return Sample(
                 choice.mode,
                 stillness = ease(choice.from.stillness, still, choice.at, stillnessFade, at),

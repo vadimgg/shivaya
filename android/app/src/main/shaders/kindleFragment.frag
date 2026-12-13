@@ -11,11 +11,15 @@ uniform sampler2D marks;
 uniform sampler2D atlas;
 uniform sampler2D layer[5];
 uniform sampler2D rest;
+uniform highp sampler2D frameDetails;
+uniform bool useFrameDetails;
 uniform bool rimOnly;
 uniform bool capturePainting;
+uniform bool captureDisplay;
 uniform vec2 restingBand; // lit rows and halo, in image pixels
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
+layout(location = 1) out vec4 displayPainting;
 
 // The same animated halo is used between drops and when the stone is lit.
 vec3 paintedAura(vec2 p, vec2 still, vec2 uv, vec2 dir, float rH, float rim, float stone, vec3 weights) {
@@ -40,14 +44,10 @@ vec3 paintedAura(vec2 p, vec2 still, vec2 uv, vec2 dir, float rH, float rim, flo
         // outline never moves
         vec2 size = vec2(u.iw, u.ih);
         vec2 across = vec2(-dir.y, dir.x);
-        // TODO: [perf] Four of the zone's seven valueNoise3 (`flow` here, `shift`, `reach` and `rimGain`'s below), each
-        //  8 hash3 and 7 mixes, depend only on the angle of `dir` about HEART and the clocks t and e, yet they run for
-        //  every pixel of a zone of radius 440 image px (~790 px on a 2400 px screen, its whole width), 30 to 60 times
-        //  a second, on the quiet screens' rim too. Work them out once a frame for a few thousand
-        //  angles into a 1-D RGBA16F texture (a tiny pass, or the CPU with glTexSubImage2D) and read it at
-        //  atan(dir.y, dir.x). It isn't bit-exact (interpolation), so judge it against the offline stills, and do the
-        //  same in Kindle.metal.
-        vec2 flow = dir + 0.25 * (2.0 * valueNoise3(vec3(dir * 1.8, t * 0.04 + 21.0)) - 1.0) * across;
+        vec4 angular = useFrameDetails
+            ? texture(frameDetails, vec2(atan(dir.y, dir.x) / AURA_TURN + 0.5, 0.25))
+            : directionalAura(dir, t, e, rim > 0.0);
+        vec2 flow = dir + 0.25 * (2.0 * angular.x - 1.0) * across;
         // image px carried in a cycle: nothing at the rim, growing slowly away from it (the stone's mask blurred
         // ~30 px), so no copy of the rim's bright line is ever carried out from it
         float far = sampleSoft(marks, still / vec2(u.iw, u.ih), 5.0).r;
@@ -70,14 +70,12 @@ vec3 paintedAura(vec2 p, vec2 still, vec2 uv, vec2 dir, float rH, float rim, flo
         float glint = valueNoise3(vec3(dir * 21.0 + 3.1, rH / 22.0 - e * 0.75));
         float lively = 0.6 + 0.4 * u.charge;
         float fineGain = max(0.0, 1.0 + lively * (0.75 * (2.0 * run - 1.0) + 0.35 * (2.0 * glint - 1.0)));
-        float shift = valueNoise3(vec3(dir * 1.4, t * 0.06 + 11.0));
-        float reach = valueNoise3(vec3(dir * 2.6, e * 0.08 + 5.0));
+        float shift = angular.y;
+        float reach = angular.z;
         float swell = valueNoise3(vec3(dir * 2.2 + 9.0, rH / 120.0 - e * 0.2));
         float glowGain = max(0.2, 1.0 + 0.16 * (2.0 * shift - 1.0) + 0.24 * (2.0 * reach - 1.0) * smoothstep(40.0, 260.0, rH)
                                     + 0.3 * (2.0 * swell - 1.0) * smoothstep(20.0, 180.0, rH));
-        float rimGain = rim > 0.0
-            ? 1.0 + 0.5 * rim * (2.0 * valueNoise3(vec3(dir * 4.5, t * 0.12 + e * 0.05 + 2.0)) - 1.0)
-            : 1.0;
+        float rimGain = 1.0 + 0.5 * rim * (2.0 * angular.w - 1.0);
         aura = mix(aura, max(glow * glowGain + fine * fineGain, 0.0) * rimGain, zone);
     }
     return aura;
@@ -94,14 +92,13 @@ float paintingEdge(vec2 uv) {
 }
 
 vec4 paintOutput(vec3 painting, vec2 sp) {
-    if (capturePainting) return vec4(painting, 1.0);
-    return finishColor(mantra(painting, sp, text, atlas) * (1.0 - 0.92 * u.dim), sp);
+    float exposure = 1.0 - 0.92 * u.dim;
+    if (capturePainting) {
+        if (captureDisplay) displayPainting = vec4(displayColor(painting * exposure), 1.0);
+        return vec4(painting, 1.0);
+    }
+    return finishColor((rimOnly ? painting : mantra(painting, sp, text, atlas)) * exposure, sp);
 }
-
-const float SPLASH_MAX_SPEED = 220.0;
-const float SPLASH_MAX_LIFE = 0.85;
-const float SPLASH_LAUNCH_SPREAD = 0.03;
-const float SPLASH_STREAK_TIME = 0.022;
 
 bool inSplash(vec2 fromImpact, float after) {
     if (after <= 0.0 || after >= SPLASH_LAUNCH_SPREAD + SPLASH_MAX_LIFE) return false;
@@ -120,6 +117,7 @@ void main() {
     vec2 p = (sp - vec2(u.ox, u.oy)) / u.s;                  // image px: the painting never zooms, the stone never moves
     if (rimOnly && (p.y < restingBand.x || p.y >= restingBand.y)) {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        if (captureDisplay) displayPainting = fragColor;
         return;
     }
     // a soft fall into black toward the screen's corners (a little toward its edges): the painting has no edge, the
@@ -158,7 +156,7 @@ void main() {
         vec3 aura = paintedAura(p, still, uv, dir, rH, rim, stone, vec3(0.0));
         float gain = u.gain * ambientLight(still, t);
         vec3 painted = (aura * gain * paintingEdge(uv)) * vignette;
-        fragColor = capturePainting ? vec4(painted, 1.0) : finishColor(painted * (1.0 - 0.92 * u.dim), sp);
+        fragColor = paintOutput(painted, sp);
         return;
     }
     // when the drop has struck, one soft pulse runs slowly out from the point of impact through the aura's light, a
@@ -209,77 +207,73 @@ void main() {
             float age = max(u.fall - (hang + passedAt(f, pull) * falling), 0.0);   // since the drop passed here
             float dy = p.y - yDrop;                                     // + below it, ahead
             float along = smoothstep(top - 6.0, top + 40.0, p.y);
-            float fadeIn = formed;
+            float head = formed * (1.0 - smoothstep(0.0, 0.06, after));
+            float trailRemaining = trailLife(age);
             // the thread wavers and curls as it ages, and spreads, its light thinning as it spreads
             float loose = smoothstep(0.0, 0.45, age) * (2.0 + 10.0 * age);
-            float sway = loose * (1.4 * (noise(vec2(p.y / 55.0 + 2.0, t * 0.45)) - 0.5)
-                                + 0.8 * (noise(vec2(p.y / 21.0 + 7.0, t * 0.8)) - 0.5));
-            float tx = dx - sway;
             float spreadW = 1.0 + 2.5 * age;
-            float trail = (0.55 * trailLife(age) + 0.15 * exp(-age / 0.12)) * (1.0 - smoothstep(-3.0, 3.0, dy))
-                        * along * (1.0 - smoothstep(BEAM_TOP, BEAM_TOP + 30.0, p.y)) / spreadW;
-            float strands = smoothstep(0.2, 0.85, 0.6 * noise(vec2(tx / (1.2 * spreadW), p.y / 90.0 - t * 3.4))
-                                                + 0.4 * noise(vec2(tx / (1.6 * spreadW) + 5.0, p.y / 50.0 - t * 4.4)));
-            float swell = noise(vec2(0.5, p.y / 170.0 - t * 1.15));
-            float core = exp(-sq(tx / (0.9 * spreadW))) * (0.65 + 0.35 * strands)
-                       + 0.25 * exp(-sq(tx / (2.0 * spreadW))) * strands;
-            float grain = noise(vec2(tx / 3.0 + 9.0, p.y / 24.0 - t * 2.6));
-            float glow = (0.1 * exp(-sq(tx / (4.0 * spreadW))) + 0.015 * exp(-sq(tx / 11.0))) * (0.7 + 0.6 * grain);
-            // the drop itself: it gathers, swelling out of a point of light and sagging a little as it hangs, lets go
-            // and falls ever faster, a bright skin of light about a softer heart, its motion over a frame streaked out
-            // behind it the faster it falls; gone into the stone as it lands
-            float head = fadeIn * (1.0 - smoothstep(0.0, 0.06, after));
-            float speed = pull * pow(x, pull - 1.0) * (BEAM_TOP - top) / falling;   // image px a second
-            float behind = 3.0 + speed / 60.0;
-            float r = 1.9 * (0.35 + 0.65 * formed);                      // the drop's radius, image px
-            float sag = hang > 0.0 ? 1.0 + 0.45 * smoothstep(0.5 * hang, hang, u.fall) * (1.0 - smoothstep(0.0, 0.25, x)) : 1.0;
-            float ahead = max(dy, 0.0) / sag, back = min(dy, 0.0);
-            float body = exp(-sq(dx / r) - sq(ahead / r)) * exp(back / behind);
-            float skin = exp(-sq((length(vec2(dx, ahead + 0.25 * back)) - 0.75 * r) / (0.45 * r)));
-            float dropGlow = exp(-sq(dx / 4.0) - sq(dy > 0.0 ? dy / 4.5 : dy / (1.4 * behind)));
-            streamLight = (vec3(1.0, 0.6, 0.3) * 0.95 * core + vec3(1.0, 0.45, 0.19) * glow) * trail
-                              * (0.8 + 0.3 * swell) * fadeIn
-                        + (vec3(1.0, 0.66, 0.36) * (1.1 * body + 0.9 * skin) + vec3(1.0, 0.5, 0.22) * 0.35 * dropGlow)
-                              * head;
+            // Allow the greatest possible sway and 4.5 widths of the widest glow. Beyond that, the
+            // Gaussian contributes less than one sRGB step. The painted beam's weight is still computed below.
+            float streamReach = 1.1 * loose + 4.5 * max(4.0 * spreadW, 11.0);
+            if (abs(dx) < streamReach) {
+                float sway = loose * (1.4 * (noise(vec2(p.y / 55.0 + 2.0, t * 0.45)) - 0.5)
+                                    + 0.8 * (noise(vec2(p.y / 21.0 + 7.0, t * 0.8)) - 0.5));
+                float tx = dx - sway;
+                float trail = (0.55 * trailRemaining + 0.15 * exp(-age / 0.12)) * (1.0 - smoothstep(-3.0, 3.0, dy))
+                            * along * (1.0 - smoothstep(BEAM_TOP, BEAM_TOP + 30.0, p.y)) / spreadW;
+                float strands = smoothstep(0.2, 0.85, 0.6 * noise(vec2(tx / (1.2 * spreadW), p.y / 90.0 - t * 3.4))
+                                                    + 0.4 * noise(vec2(tx / (1.6 * spreadW) + 5.0, p.y / 50.0 - t * 4.4)));
+                float swell = noise(vec2(0.5, p.y / 170.0 - t * 1.15));
+                float core = exp(-sq(tx / (0.9 * spreadW))) * (0.65 + 0.35 * strands)
+                           + 0.25 * exp(-sq(tx / (2.0 * spreadW))) * strands;
+                float grain = noise(vec2(tx / 3.0 + 9.0, p.y / 24.0 - t * 2.6));
+                float glow = (0.1 * exp(-sq(tx / (4.0 * spreadW))) + 0.015 * exp(-sq(tx / 11.0))) * (0.7 + 0.6 * grain);
+                // The settling drop has a bright skin and a softer heart, streaked out behind it as it speeds up.
+                float speed = pull * pow(x, pull - 1.0) * (BEAM_TOP - top) / falling;   // image px a second
+                float behind = 3.0 + speed / 60.0;
+                float r = 1.9 * (0.35 + 0.65 * formed);
+                float sag = hang > 0.0 ? 1.0 + 0.45 * smoothstep(0.5 * hang, hang, u.fall) * (1.0 - smoothstep(0.0, 0.25, x)) : 1.0;
+                float ahead = max(dy, 0.0) / sag, back = min(dy, 0.0);
+                float body = exp(-sq(dx / r) - sq(ahead / r)) * exp(back / behind);
+                float skin = exp(-sq((length(vec2(dx, ahead + 0.25 * back)) - 0.75 * r) / (0.45 * r)));
+                float dropGlow = exp(-sq(dx / 4.0) - sq(dy > 0.0 ? dy / 4.5 : dy / (1.4 * behind)));
+                streamLight = (vec3(1.0, 0.6, 0.3) * 0.95 * core + vec3(1.0, 0.45, 0.19) * glow) * trail
+                                  * (0.8 + 0.3 * swell) * formed
+                            + (vec3(1.0, 0.66, 0.36) * (1.1 * body + 0.9 * skin) + vec3(1.0, 0.5, 0.22) * 0.35 * dropGlow)
+                                  * head;
+            }
             // where it lands its light runs out over the crown for a moment
-            if (after > 0.0 && after < 0.4) {
+            if (after > 0.0 && after < 0.4 && abs(dx) < 4.5 * (2.0 + 70.0 * after)) {
                 float crown = BEAM_TOP + 3.0 + dx * dx / 80.0;                // the crown's curve
                 float sheet = exp(-sq(dx / (2.0 + 70.0 * after)) - sq((p.y - crown) / (1.6 + 4.0 * after)))
                             * smoothstep(0.0, 0.012, after) * exp(-after / 0.07);
                 streamLight += vec3(1.0, 0.62, 0.32) * 0.9 * sheet;
             }
-            float onPath = (dy <= 0.0 || after > 0.0) ? trailLife(age)              // and cast a little ahead
+            float onPath = (dy <= 0.0 || after > 0.0) ? trailRemaining                 // and cast a little ahead
                                      : exp(-dy / 50.0) * (1.0 - smoothstep(60.0, 160.0, dy)) * head;
-            beamW = 0.6 * onPath * fadeIn * along * (1.0 - smoothstep(BEAM_TOP - 10.0, BEAM_TOP + 30.0, p.y));
+            beamW = 0.6 * onPath * formed * along * (1.0 - smoothstep(BEAM_TOP - 10.0, BEAM_TOP + 30.0, p.y));
         }
         // and it splatters: particles of its light fly off the crown in every direction, as water does off the stone,
         // up and out in arcs, falling back, each streaked a little by its own motion; gone where it falls back on the
         // stone, or fading in the air beside it. Differently each recitation
-        // TODO: [perf] Compute streak endpoints and brightness once per frame from the drop's seed and clock.
-        if (inSplash(vec2(dx, p.y - BEAM_TOP), after)) {
+        vec2 fromImpact = vec2(dx, p.y - BEAM_TOP);
+        if (inSplash(fromImpact, after)) {
             float spray = 0.0;
             for (int i = 0; i < SPLATTER; i++) {
-                float k = float(i) + 1.0;
-                float h1 = hash(vec2(k * 7.31, u.seed * 3.7 + 1.0)), h2 = hash(vec2(k * 3.17 + 9.0, u.seed * 5.3));
-                float h3 = hash(vec2(k * 5.93 + 2.0, u.seed * 2.1 + 7.0)), h4 = hash(vec2(k * 1.71, u.seed + 4.0));
-                float side = h1 < 0.5 ? -1.0 : 1.0;
-                float rise = mix(0.2, 1.3, h2);                         // elevation, radians
-                float speed = mix(60.0, SPLASH_MAX_SPEED, h3 * h3);
-                float life = mix(0.35, SPLASH_MAX_LIFE, h4);
-                float a = after - SPLASH_LAUNCH_SPREAD * h2;
-                if (a <= 0.0 || a > life) continue;
-                vec2 v0 = vec2(side * cos(rise), -sin(rise)) * speed;
-                vec2 from = vec2(BEAM_X + side * 1.5, BEAM_TOP + 1.0);
-                vec2 at = from + v0 * a + vec2(0.0, 0.5 * SPLASH_FALL * a * a);
-                float tail = max(a - SPLASH_STREAK_TIME, 0.0);
-                vec2 was = from + v0 * tail + vec2(0.0, 0.5 * SPLASH_FALL * sq(tail));
-                if (at.y > domeAt(abs(at.x - BEAM_X)) - 0.5) continue;  // fallen back on the stone
-                vec2 seg = at - was, rel = p - was;
+                Streak streak;
+                if (useFrameDetails) {
+                    vec2 ink = texelFetch(frameDetails, ivec2(i * 2, 1), 0).xy;
+                    if (ink.x <= 0.0) continue;
+                    vec4 path = texelFetch(frameDetails, ivec2(i * 2 + 1, 1), 0);
+                    streak = Streak(path.xy, path.zw, ink.x, ink.y);
+                } else {
+                    streak = splashStreak(i, u.seed, after, BEAM_TOP);
+                    if (streak.brightness <= 0.0) continue;
+                }
+                vec2 seg = streak.segment, rel = fromImpact - streak.tail;
                 float along = saturate(dot(rel, seg) / max(dot(seg, seg), 0.001));
                 float dist2 = length_squared(rel - seg * along);
-                float r = mix(0.55, 1.15, h1 * h4);
-                float grain = mix(0.7, 1.4, hash(vec2(k, 2.0)));
-                spray += exp(-dist2 / sq(r)) * (0.4 + 0.6 * along) * grain * smoothstep(0.0, 0.02, a) * sq(1.0 - a / life);
+                spray += exp(-dist2 * streak.inverseRadiusSquared) * (0.4 + 0.6 * along) * streak.brightness;
             }
             streamLight += vec3(1.0, 0.64, 0.34) * 1.3 * spray;
         }

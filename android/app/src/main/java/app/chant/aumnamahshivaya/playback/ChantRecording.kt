@@ -55,6 +55,7 @@ internal class ChantRecording(
     /** Debug: where a freeze holds the clock (session seconds); null unless frozen. */
     private var frozenAt: Double? = null
     private val tick = Runnable(::updatePosition)
+    private val presentation = PresentationClock()
     private var level = 0.0
     /** When the level was last asked (System.nanoTime, in seconds); null before the first time. */
     private var levelSampledAt: Double? = null
@@ -107,6 +108,7 @@ internal class ChantRecording(
         val duration = run.timeline.duration
         completedLoops = (to / duration).toLong()
         this.volume = volume
+        presentation.reset()
         player.seekTo(((to % duration) * 1_000).toLong())
         updatePosition()
     }
@@ -135,10 +137,12 @@ internal class ChantRecording(
      * player's meter; here the loudness worked out ahead (LoopLevel) at the recording's place in its file.
      */
     fun sampleLevel(): Double {
-        val now = System.nanoTime() / 1e9
+        val nowNanos = System.nanoTime()
+        val now = nowNanos / 1e9
         val steps = levelSampledAt?.let { (now - it).coerceIn(0.0, 0.1) * 60 } ?: 1.0
         levelSampledAt = now
-        val target = if (player.isPlaying) loopLevel?.at(player.currentPosition / 1_000.0) ?: 0.0 else null
+        val at = presentation.elapsedAt(nowNanos)?.rem(run.timeline.duration) ?: player.currentPosition / 1_000.0
+        val target = if (player.isPlaying) loopLevel?.at(at) ?: 0.0 else null
         level = smoothed(level, target, steps)
         return level
     }
@@ -246,7 +250,7 @@ internal class ChantRecording(
                 setVolume(volume(clock.elapsed, limit))
             }
         }
-        onClock(clock)
+        onClock(if (frozenAt == null) presentation.read(clock) else clock)
         if (clock.isAdvancing) handler.postDelayed(tick, TICK_MILLISECONDS)
     }
 

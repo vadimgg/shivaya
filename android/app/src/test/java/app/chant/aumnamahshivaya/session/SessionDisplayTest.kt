@@ -41,6 +41,16 @@ class SessionDisplayTest {
     }
 
     @Test
+    fun dimmingWithVisualsOffChangesImmediately() {
+        val display = display(Visuals.Off)
+        display.choose(Mode.DIMMED, 10.0)
+        assertEquals(1.0, display.sample(10.0).dim, 0.0)
+        assertEquals(1.0, display.sample(10.0).stillness, 0.0)
+        display.choose(Mode.STILLNESS, 15.0)
+        assertEquals(0.0, display.sample(15.0).dim, 0.0)
+    }
+
+    @Test
     fun askingForVisualsWhenOff() {
         val d = display(Visuals.Off)
         d.choose(Mode.VISUALS, 10.0)

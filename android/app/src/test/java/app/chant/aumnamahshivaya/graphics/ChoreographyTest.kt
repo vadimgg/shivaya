@@ -94,6 +94,28 @@ class ChoreographyTest {
     }
 
     @Test
+    fun heldWordsChangeOnlyOnAudioCues() {
+        val timeline = Shared.timeline("chant-loop")
+        val first = requireNotNull(timeline.cycle(index = 0))
+        fun held(at: Double) = KindleLight.held(timings, timeline, at, dim = 0.0)
+        val word = KindleLight.Word(1f, 0f, 1f)
+        assertEquals(KindleLight.noWords, held(first.aum - 0.001).words)
+        for ((index, span) in listOf(
+            first.aum to first.namah, first.namah to first.shivaya, first.shivaya to first.voiceEnd,
+        ).withIndex()) {
+            val (start, end) = span
+            val frame = held(start)
+            assertEquals(listOf(index), frame.words.indices.filter { frame.words[it] == word })
+            assertEquals(frame.frameKey, held(end - 0.001).frameKey)
+            assertNotEquals(frame.frameKey, held(end).frameKey)
+            assertEquals(0.8, frame.quietRim, 0.0)
+            assertEquals(-1.0, frame.fall, 0.0)
+        }
+        assertEquals(KindleLight.noWords, held(first.voiceEnd).words)
+        assertEquals(held(first.aum).frameKey, held(timeline.duration + first.aum + 0.01).frameKey)
+    }
+
+    @Test
     fun aumResting() {
         val rows = Fixture.times(through = 90.0, step = STEP).map { t -> row(t, KindleLight.resting(timings, since = t)) }
         Fixture.check(

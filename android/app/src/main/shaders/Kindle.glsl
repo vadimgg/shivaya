@@ -105,6 +105,18 @@ float valueNoise3(vec3 p) {
                s.z);
 }
 
+// The aura's large swells depend only on direction and the two clocks.
+const float AURA_TURN = 6.28318530718;
+
+vec4 directionalAura(vec2 dir, float t, float e, bool litRim) {
+    return vec4(
+        valueNoise3(vec3(dir * 1.8, t * 0.04 + 21.0)),
+        valueNoise3(vec3(dir * 1.4, t * 0.06 + 11.0)),
+        valueNoise3(vec3(dir * 2.6, e * 0.08 + 5.0)),
+        litRim ? valueNoise3(vec3(dir * 4.5, t * 0.12 + e * 0.05 + 2.0)) : 0.5
+    );
+}
+
 float sq(float x) { return x * x; }
 
 vec3 softclip(vec3 x) {
@@ -117,8 +129,16 @@ vec3 toSRGB(vec3 c) {
     return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThanEqual(c, vec3(0.0031308)));
 }
 
+vec3 displayColor(vec3 col) {
+    return toSRGB(softclip(col));
+}
+
+vec4 ditherColor(vec3 col, vec2 sp) {
+    return vec4(col + (hash(sp) - 0.5) / 255.0, 1.0);
+}
+
 vec4 finishColor(vec3 col, vec2 sp) {
-    return vec4(toSRGB(softclip(col)) + (hash(sp) - 0.5) / 255.0, 1.0);
+    return ditherColor(displayColor(col), sp);
 }
 
 // ---- The mantra's words (MantraAtlas.kt): the word in Roman capitals over its Devanagari between fine lines.
@@ -163,29 +183,34 @@ LetterReveal revealLetters(vec2 c, vec4 word, float width, float split) {
     return LetterReveal(formed, arriving, leaving, spark);
 }
 
+vec2 mantraSlot(vec2 sp, TextU t) { return (sp - vec2(t.ox, t.oy)) / t.k; }
+
+bool insideMantra(vec2 slot, TextU t) {
+    // All words rise within these limits. Pixels outside the lyric band need no per-word work.
+    return slot.x >= 0.0 && slot.x <= t.sw && slot.y >= -1.4 * t.rise && slot.y <= t.sh + t.rise;
+}
+
 vec3 mantra(vec3 col, vec2 sp, TextU t, sampler2D atlas) {
+    vec2 slot = mantraSlot(sp, t);
+    if (!insideMantra(slot, t)) return col;
     for (int i = 0; i < 3; i++) {
         vec4 wd = t.word[i];
         if (wd.x < 0.001 || wd.y > 0.999) continue;
-        vec2 c = (sp - vec2(t.ox, t.oy)) / t.k - vec2(0.0, lift(wd, t.rise));   // ref px in the slot
-        if (c.x < 0.0 || c.y < 0.0 || c.x > t.sw || c.y > t.sh) continue;
+        vec2 c = slot - vec2(0.0, lift(wd, t.rise));
+        if (c.y < 0.0 || c.y > t.sh) continue;
         vec3 a = sampleS(atlas, vec2(c.x / t.sw, (c.y + float(i) * t.sh) / (3.0 * t.sh))).rgb;
+        if (all(equal(a, vec3(0.0)))) continue;
         bool sub = c.y > t.split;
-        // TODO: [perf] Only `letter.formed` is needed where a.r == 0: arriving, leaving and spark all multiply a.r
-        //  (mix(col, ink, 0.0) is col exactly). So call revealLetters (a hash, a noise() and two exp) only where
-        //  a.r > 0.0 and use `sub ? wd.z : wd.x` elsewhere. Letters cover a small part of a slot that is ~1000 × 400 px
-        //  on screen, so this saves the work on most of it, for every word showing, also in stillness. Exact. Same in
-        //  Kindle.metal.
-        LetterReveal letter = revealLetters(c, wd, t.sw, t.split);
-
-        // warm gold, lighter at the top of the capitals; the Devanagari line a deeper, brighter amber
-        float down = saturate((c.y - (t.base - t.cap)) / t.cap);
-        vec3 ink = sub ? vec3(1.0, 0.62, 0.26) : mix(vec3(1.0, 0.86, 0.62), vec3(0.92, 0.5, 0.2), down);
-        float shown = smoothstep(0.0, 1.0, letter.formed) * (1.0 - wd.y);
+        float formed = sub ? wd.z : wd.x;
+        float shown = smoothstep(0.0, 1.0, formed) * (1.0 - wd.y);
         float glow = shown * (0.35 * a.g + 0.22 * a.b) * (0.8 + 0.6 * t.voice);
-
-        col = mix(col, ink, a.r * letter.arriving * letter.leaving)
-            + ink * a.r * letter.spark * 1.2 + vec3(1.0, 0.45, 0.12) * glow;
+        if (a.r > 0.0) {
+            LetterReveal letter = revealLetters(c, wd, t.sw, t.split);
+            float down = saturate((c.y - (t.base - t.cap)) / t.cap);
+            vec3 ink = sub ? vec3(1.0, 0.62, 0.26) : mix(vec3(1.0, 0.86, 0.62), vec3(0.92, 0.5, 0.2), down);
+            col = mix(col, ink, a.r * letter.arriving * letter.leaving) + ink * a.r * letter.spark * 1.2;
+        }
+        col += vec3(1.0, 0.45, 0.12) * glow;
     }
     return col;
 }
@@ -204,8 +229,38 @@ float domeAt(float adx) {
     if (adx <= 82.0) return 760.0 + (adx - 48.0) * 0.75;
     return 1e4;
 }
-// SPLATTER (KindleConstants.glsl): particles of light splattered as the drop lands
-// SPLASH_FALL (KindleConstants.glsl): how fast they fall back (image px/s²)
+const float SPLASH_MAX_SPEED = 220.0;
+const float SPLASH_MAX_LIFE = 0.85;
+const float SPLASH_LAUNCH_SPREAD = 0.03;
+const float SPLASH_STREAK_TIME = 0.022;
+
+// Position relative to the drop's impact point keeps the small segments precise in a half-float texture.
+struct Streak {
+    vec2 tail, segment;
+    float brightness, inverseRadiusSquared;
+};
+
+Streak splashStreak(int index, float seed, float after, float impactY) {
+    float k = float(index) + 1.0;
+    float h1 = hash(vec2(k * 7.31, seed * 3.7 + 1.0)), h2 = hash(vec2(k * 3.17 + 9.0, seed * 5.3));
+    float h3 = hash(vec2(k * 5.93 + 2.0, seed * 2.1 + 7.0)), h4 = hash(vec2(k * 1.71, seed + 4.0));
+    float life = mix(0.35, SPLASH_MAX_LIFE, h4);
+    float age = after - SPLASH_LAUNCH_SPREAD * h2;
+    if (age <= 0.0 || age > life) return Streak(vec2(0.0), vec2(0.0), 0.0, 0.0);
+    float side = h1 < 0.5 ? -1.0 : 1.0;
+    float rise = mix(0.2, 1.3, h2);
+    float speed = mix(60.0, SPLASH_MAX_SPEED, h3 * h3);
+    vec2 velocity = vec2(side * cos(rise), -sin(rise)) * speed;
+    vec2 start = vec2(side * 1.5, 1.0);
+    vec2 head = start + velocity * age + vec2(0.0, 0.5 * SPLASH_FALL * sq(age));
+    if (head.y + impactY > domeAt(abs(head.x)) - 0.5) return Streak(vec2(0.0), vec2(0.0), 0.0, 0.0);
+    float lag = max(age - SPLASH_STREAK_TIME, 0.0);
+    vec2 tail = start + velocity * lag + vec2(0.0, 0.5 * SPLASH_FALL * sq(lag));
+    float grain = mix(0.7, 1.4, hash(vec2(k, 2.0)));
+    float brightness = grain * smoothstep(0.0, 0.02, age) * sq(1.0 - age / life);
+    return Streak(tail, head - tail, brightness, 1.0 / sq(mix(0.55, 1.15, h1 * h4)));
+}
+
 /// How much of the trail's light is left `age` seconds after the drop passed: fading fast, and gone (an exponential's
 /// faint tail would linger in sight on the black).
 float trailLife(float age) { return exp(-age / TRAIL) * (1.0 - smoothstep(0.0, TRAIL_END, age)); }

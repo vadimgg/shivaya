@@ -1,6 +1,8 @@
 package app.chant.aumnamahshivaya
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -28,6 +30,7 @@ import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.playback.PlaybackClock
 import app.chant.aumnamahshivaya.session.ChantControls
+import app.chant.aumnamahshivaya.session.ChantPreferences.Visuals
 import app.chant.aumnamahshivaya.session.ChantSession.Phase
 import app.chant.aumnamahshivaya.theme.InkPalette
 import app.chant.aumnamahshivaya.theme.LocalInk
@@ -66,7 +69,13 @@ internal fun RootScreen(
 
         AnimatedContent(
             targetState = phase,
-            transitionSpec = { fadeIn(screenFade) togetherWith fadeOut(screenFade) },
+            transitionSpec = {
+                if (initialState.visualsOff || targetState.visualsOff) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(screenFade) togetherWith fadeOut(screenFade)
+                }
+            },
             contentKey = { it.screenKind },
             label = "screen",
         ) { shown ->
@@ -86,6 +95,13 @@ internal fun RootScreen(
 
 /** The screens' cross-fade (iOS: easeInOut over Tokens.Motion.screenFade). */
 private val screenFade = easeInOut<Float>(Tokens.Motion.screenFade)
+
+private val Phase.visualsOff: Boolean
+    get() = when (this) {
+        is Phase.Setup -> visuals == Visuals.Off
+        is Phase.Live -> run.visuals == Visuals.Off
+        is Phase.Closing -> false
+    }
 
 /** The chant a phase shows: the plan's, the run's, or the result's. */
 private val Phase.chant: Chant

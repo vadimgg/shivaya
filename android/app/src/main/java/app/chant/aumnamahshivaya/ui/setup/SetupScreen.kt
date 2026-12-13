@@ -97,6 +97,7 @@ import app.chant.aumnamahshivaya.reminders.ReminderCenter
 import app.chant.aumnamahshivaya.reminders.ReminderStore
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantSession
+import app.chant.aumnamahshivaya.session.ChantPreferences.Visuals
 import app.chant.aumnamahshivaya.session.ChantSession.Readiness
 import app.chant.aumnamahshivaya.session.SessionPlan
 import app.chant.aumnamahshivaya.theme.InkPalette
@@ -246,7 +247,7 @@ internal fun SetupScreen(
         if (chant == Chant.SHIVA_SHIVA) change.prepareSnow()
     }
     // Shiva's storm, held while its start screen shows so its session begins with it (StormAtlasStore)
-    rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA)
+    rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off)
 
     // A line of the start screen giving way (SettingsMotion): 0 is Begin, nearest the button. The count's own line (1)
     // gives way to Settings only: the count panel takes its count over in place, and its words give way inside it.

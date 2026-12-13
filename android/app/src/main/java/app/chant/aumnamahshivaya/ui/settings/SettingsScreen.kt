@@ -248,7 +248,7 @@ private fun visualsChoices(current: Visuals): List<Visuals> {
 private fun visualsCaption(visuals: Visuals): String? = when (visuals) {
     Visuals.Throughout -> null
     is Visuals.First -> "Then the screen settles into stillness."
-    Visuals.Off -> "The picture stays still."
+    Visuals.Off -> "The picture stays still. Words change without animation."
 }
 
 /** In the session's own words: "Throughout", "For 3 rounds", "Off". */
