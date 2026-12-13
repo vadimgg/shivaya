@@ -11,14 +11,115 @@ uniform sampler2D marks;
 uniform sampler2D atlas;
 uniform sampler2D layer[5];
 uniform sampler2D rest;
+uniform bool rimOnly;
+uniform vec2 restingBand; // lit rows and halo, in image pixels
 
 out vec4 fragColor;
+
+// The same animated halo is used between drops and when the stone is lit.
+vec3 paintedAura(vec2 p, vec2 still, vec2 uv, vec2 dir, float rH, float rim, float stone, vec3 weights) {
+    float t = u.clock, e = u.energy;
+    float w0 = weights.x, w1 = weights.y, w3 = weights.z;
+    // the stone's aura: its own glow (frame 0), the energy taken in (frame 1), the glow gathering (frame 4)
+    vec3 aura = w0 > 0.0 ? sampleS(layer[0], uv).rgb * w0 : vec3(0.0);
+    if (w1 > 0.001) aura += sampleS(layer[1], uv).rgb * w1;
+    if (w3 > 0.001) aura += sampleS(layer[3], uv).rgb * w3;
+    if (u.resting > 0.001) aura += sampleS(rest, uv).rgb * u.resting;   // the quiet screens' golden rim
+
+    // the painted aura alive. Its soft glow (the painting blurred) and its fine light (the painted rays, fibres and
+    // grain: the rest) move apart, each the painting's own light, nothing laid on it. Its fine light streams slowly
+    // outward from the stone along its own rays, swirling a little, strands of it brightening and fading as they go
+    // and glinting, never in step; broad swells of light travel out through its soft glow, which shifts slowly from
+    // side to side, its reach waxing and waning by sector; light travels slowly round the rim. All of it quicker as the
+    // energy quickens
+    float zone = (1.0 - stone) * (1.0 - smoothstep(280.0, 440.0, rH)) * step(0.001, u.presence + u.resting);
+    if (zone > 0.001) {
+        // streaming: two copies of the painted light carried outward, staggered by half a cycle and cross-faded so it
+        // streams on and never jumps, each place on its own phase so it never beats; still at the rim, so the stone's
+        // outline never moves
+        vec2 size = vec2(u.iw, u.ih);
+        vec2 across = vec2(-dir.y, dir.x);
+        // TODO: [perf] Four of the zone's seven valueNoise3 (`flow` here, `shift`, `reach` and `rimGain`'s below), each
+        //  8 hash3 and 7 mixes, depend only on the angle of `dir` about HEART and the clocks t and e, yet they run for
+        //  every pixel of a zone of radius 440 image px (~790 px on a 2400 px screen, its whole width), 30 to 60 times
+        //  a second, on the quiet screens' rim too. Work them out once a frame for a few thousand
+        //  angles into a 1-D RGBA16F texture (a tiny pass, or the CPU with glTexSubImage2D) and read it at
+        //  atan(dir.y, dir.x). It isn't bit-exact (interpolation), so judge it against the offline stills, and do the
+        //  same in Kindle.metal.
+        vec2 flow = dir + 0.25 * (2.0 * valueNoise3(vec3(dir * 1.8, t * 0.04 + 21.0)) - 1.0) * across;
+        // image px carried in a cycle: nothing at the rim, growing slowly away from it (the stone's mask blurred
+        // ~30 px), so no copy of the rim's bright line is ever carried out from it
+        float far = sampleSoft(marks, still / vec2(u.iw, u.ih), 5.0).r;
+        float carry = 22.0 * (1.0 - smoothstep(0.0, 0.4, far));
+        float cycle = e / 3.5 + noise(still / 200.0 + vec2(4.1, 8.3));
+        float ph1 = fract(cycle), ph2 = fract(cycle + 0.5);
+        float k1 = 1.0 - abs(2.0 * ph1 - 1.0), k2 = 1.0 - k1;
+        vec2 uv1 = (p - flow * carry * (ph1 - 0.5)) / size, uv2 = (p - flow * carry * (ph2 - 0.5)) / size;
+        vec3 streamed = w0 > 0.0 ? (sampleS(layer[0], uv1).rgb * k1 + sampleS(layer[0], uv2).rgb * k2) * w0 : vec3(0.0);
+        if (w1 > 0.001) streamed += (sampleS(layer[1], uv1).rgb * k1 + sampleS(layer[1], uv2).rgb * k2) * w1;
+        if (w3 > 0.001) streamed += (sampleS(layer[3], uv1).rgb * k1 + sampleS(layer[3], uv2).rgb * k2) * w3;
+        if (u.resting > 0.001) streamed += (sampleS(rest, uv1).rgb * k1 + sampleS(rest, uv2).rgb * k2) * u.resting;
+
+        vec3 glow = w0 > 0.0 ? sampleSoft(layer[0], uv, 2.0).rgb * w0 : vec3(0.0);
+        if (w1 > 0.001) glow += sampleSoft(layer[1], uv, 2.0).rgb * w1;
+        if (w3 > 0.001) glow += sampleSoft(layer[3], uv, 2.0).rgb * w3;
+        if (u.resting > 0.001) glow += sampleSoft(rest, uv, 2.0).rgb * u.resting;
+        vec3 fine = streamed - glow;
+        float run = valueNoise3(vec3(dir * 9.0, rH / 55.0 - e * 0.32));
+        float glint = valueNoise3(vec3(dir * 21.0 + 3.1, rH / 22.0 - e * 0.75));
+        float lively = 0.6 + 0.4 * u.charge;
+        float fineGain = max(0.0, 1.0 + lively * (0.75 * (2.0 * run - 1.0) + 0.35 * (2.0 * glint - 1.0)));
+        float shift = valueNoise3(vec3(dir * 1.4, t * 0.06 + 11.0));
+        float reach = valueNoise3(vec3(dir * 2.6, e * 0.08 + 5.0));
+        float swell = valueNoise3(vec3(dir * 2.2 + 9.0, rH / 120.0 - e * 0.2));
+        float glowGain = max(0.2, 1.0 + 0.16 * (2.0 * shift - 1.0) + 0.24 * (2.0 * reach - 1.0) * smoothstep(40.0, 260.0, rH)
+                                    + 0.3 * (2.0 * swell - 1.0) * smoothstep(20.0, 180.0, rH));
+        float rimGain = rim > 0.0
+            ? 1.0 + 0.5 * rim * (2.0 * valueNoise3(vec3(dir * 4.5, t * 0.12 + e * 0.05 + 2.0)) - 1.0)
+            : 1.0;
+        aura = mix(aura, max(glow * glowGain + fine * fineGain, 0.0) * rimGain, zone);
+    }
+    return aura;
+}
+
+float ambientLight(vec2 still, float t) {
+    return 0.88 + 0.24 * (0.6 * noise(still / 300.0 + vec2(t * 0.025, -t * 0.018))
+                         + 0.4 * noise(still / 120.0 + vec2(-t * 0.04, t * 0.03)));
+}
+
+float paintingEdge(vec2 uv) {
+    return smoothstep(0.0, 0.03, uv.y) * (1.0 - smoothstep(0.97, 1.0, uv.y))
+         * smoothstep(0.0, 0.03, uv.x) * (1.0 - smoothstep(0.97, 1.0, uv.x));
+}
+
+vec4 finishColor(vec3 col, vec2 sp) {
+    return vec4(toSRGB(softclip(col)) + (hash(sp) - 0.5) / 255.0, 1.0);
+}
+
+const float SPLASH_MAX_SPEED = 220.0;
+const float SPLASH_MAX_LIFE = 0.85;
+const float SPLASH_LAUNCH_SPREAD = 0.03;
+const float SPLASH_STREAK_TIME = 0.022;
+
+bool inSplash(vec2 fromImpact, float after) {
+    if (after <= 0.0 || after >= SPLASH_LAUNCH_SPREAD + SPLASH_MAX_LIFE) return false;
+    // Bound both ends of the streaks, including five image pixels for their Gaussian falloff.
+    float earliest = max(after - SPLASH_LAUNCH_SPREAD - SPLASH_STREAK_TIME, 0.0);
+    float reach = SPLASH_MAX_SPEED * after;
+    float top = 1.0 - reach + 0.5 * SPLASH_FALL * sq(earliest) - 5.0;
+    float bottom = 1.0 + 0.5 * SPLASH_FALL * sq(after) + 5.0;
+    return abs(fromImpact.x) < reach + 6.5 && fromImpact.y > top && fromImpact.y < bottom;
+}
 
 void main() {
     // Metal's position is from the drawable's top left, GL's from its bottom left: the port's one flip
     vec2 sp = vec2(gl_FragCoord.x, u.h - gl_FragCoord.y);
     float t = u.clock, e = u.energy;
     vec2 p = (sp - vec2(u.ox, u.oy)) / u.s;                  // image px: the painting never zooms, the stone never moves
+    if (rimOnly && (p.y < restingBand.x || p.y >= restingBand.y)) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
     // a soft fall into black toward the screen's corners (a little toward its edges): the painting has no edge, the
     // phone's own black frame takes it on; never on the words
     vec2 qv = (sp / vec2(u.w, u.h) - 0.5) * 2.0;
@@ -28,7 +129,7 @@ void main() {
     vec3 rimStill = u.quiet > 0.001 ? sampleS(rest, p / vec2(u.iw, u.ih)).rgb * u.quietRim * vignette : vec3(0.0);
     if (u.quiet >= 0.999) {
         vec3 col = mantra(rimStill, sp, text, atlas) * (1.0 - 0.92 * u.dim);
-        fragColor = vec4(toSRGB(softclip(col)) + (hash(sp) - 0.5) / 255.0, 1.0);
+        fragColor = finishColor(col, sp);
         return;
     }
     float BEAM_X = u.impactX, BEAM_TOP = u.impactY;
@@ -49,6 +150,16 @@ void main() {
     if (quiver > 0.0)
         p += 3.0 * quiver * vec2(noise(still / vec2(18, 30) + vec2(3.0, e * 0.55)) - 0.5,
                                  noise(still / vec2(24, 36) + vec2(7.0, e * 0.45)) - 0.5);
+    if (rimOnly) {
+        vec2 uv = p / vec2(u.iw, u.ih);
+        float stone = sampleS(marks, uv).r;
+        vec2 dir = normalize(p - HEART + vec2(0.0, 0.001));
+        vec3 aura = paintedAura(p, still, uv, dir, rH, rim, stone, vec3(0.0));
+        float gain = u.gain * ambientLight(still, t);
+        vec3 painted = (aura * gain * paintingEdge(uv)) * vignette;
+        fragColor = finishColor(painted * (1.0 - 0.92 * u.dim), sp);
+        return;
+    }
     // when the drop has struck, one soft pulse runs slowly out from the point of impact through the aura's light, a
     // little uneven, broadening and fading like a ring spreading on water: the light bent a little and lifted where it
     // passes; never the stone's own outline
@@ -90,13 +201,9 @@ void main() {
         float yDrop = mix(top, BEAM_TOP, dropAt(x, pull));
         float after = max(u.fall - u.fallTime, 0.0);              // seconds since it struck
         strike = u.fall >= u.fallTime ? smoothstep(0.0, 0.03, after) * exp(-after / 0.3) : 0.0;
-        // TODO: [perf] Also require `after < 1.5` here (a uniform condition, so no divergence). Every pixel above the
-        //  beam's foot has age >= after, trailLife is exactly 0 past TRAIL_END, head is 0 past 0.06 s and the sheet
-        //  past 0.4 s, so from 1.5 s after the strike all this block adds is under 0.15·e^(−1.5/0.12) ≈ 6e-7, far below
-        //  the dither. Yet for the remaining ~5 s of every drop's `fall` window (dropTime + 6, KindleLight.drop) it
-        //  still runs 6 noise(), ~12 exp() and a pow() on every pixel of the upper half of the screen. Make the same
-        //  change in Kindle.metal and compare the offline stills.
-        if (p.y < BEAM_TOP + 40.0) {
+        // Each pixel's trail age is at least `after`. After two seconds the head, crown sheet and trailLife are
+        // gone, and the remaining exponential tail is below a single sRGB step.
+        if (after < 2.0 && p.y < BEAM_TOP + 40.0) {
             float f = saturate((p.y - top) / (BEAM_TOP - top));
             float age = max(u.fall - (hang + passedAt(f, pull) * falling), 0.0);   // since the drop passed here
             float dy = p.y - yDrop;                                     // + below it, ahead
@@ -147,15 +254,8 @@ void main() {
         // and it splatters: particles of its light fly off the crown in every direction, as water does off the stone,
         // up and out in arcs, falling back, each streaked a little by its own motion; gone where it falls back on the
         // stone, or fading in the air beside it. Differently each recitation
-        // TODO: [perf] Everything in this loop except `rel`, `along`, `dist2` and the exp depends only on u.seed,
-        //  `after` and i: 5 hash(), cos, sin, domeAt and the kinematics, 16 times per pixel. The box covers nearly the
-        //  whole screen width (the screen spans only about ±300 image px about the beam) and ~700 px of its height,
-        //  for the first second after every strike. That is the heaviest the frame gets, and it comes right on "Aum".
-        //  Work the 16 particles out once a frame instead, as a pure function in KindleLight (so a fixture can check it
-        //  on both platforms): (was, at) as `uniform vec4 splat[SPLATTER]`, and (r, grain·fade·(1 − a/life)², 0 when
-        //  not flying) as `uniform vec2 splatLook[SPLATTER]`. Also pass the particles' bounding box to replace this
-        //  test. Same in Kindle.metal. The hashes would then run in CPU floats, so compare the stills.
-        if (after > 0.0 && after < 1.0 && abs(dx) < 240.0 && p.y > BEAM_TOP - 90.0 && p.y < BEAM_TOP + 300.0) {
+        // TODO: [perf] Compute streak endpoints and brightness once per frame from the drop's seed and clock.
+        if (inSplash(vec2(dx, p.y - BEAM_TOP), after)) {
             float spray = 0.0;
             for (int i = 0; i < SPLATTER; i++) {
                 float k = float(i) + 1.0;
@@ -163,14 +263,15 @@ void main() {
                 float h3 = hash(vec2(k * 5.93 + 2.0, u.seed * 2.1 + 7.0)), h4 = hash(vec2(k * 1.71, u.seed + 4.0));
                 float side = h1 < 0.5 ? -1.0 : 1.0;
                 float rise = mix(0.2, 1.3, h2);                         // elevation, radians
-                float speed = mix(60.0, 220.0, h3 * h3);                // image px a second
-                float life = mix(0.35, 0.85, h4);
-                float a = after - 0.03 * h2;                            // not all in the same instant
+                float speed = mix(60.0, SPLASH_MAX_SPEED, h3 * h3);
+                float life = mix(0.35, SPLASH_MAX_LIFE, h4);
+                float a = after - SPLASH_LAUNCH_SPREAD * h2;
                 if (a <= 0.0 || a > life) continue;
                 vec2 v0 = vec2(side * cos(rise), -sin(rise)) * speed;
                 vec2 from = vec2(BEAM_X + side * 1.5, BEAM_TOP + 1.0);
                 vec2 at = from + v0 * a + vec2(0.0, 0.5 * SPLASH_FALL * a * a);
-                vec2 was = from + v0 * max(a - 0.022, 0.0) + vec2(0.0, 0.5 * SPLASH_FALL * sq(max(a - 0.022, 0.0)));
+                float tail = max(a - SPLASH_STREAK_TIME, 0.0);
+                vec2 was = from + v0 * tail + vec2(0.0, 0.5 * SPLASH_FALL * sq(tail));
                 if (at.y > domeAt(abs(at.x - BEAM_X)) - 0.5) continue;  // fallen back on the stone
                 vec2 seg = at - was, rel = p - was;
                 float along = saturate(dot(rel, seg) / max(dot(seg, seg), 0.001));
@@ -253,71 +354,7 @@ void main() {
         w4 = 0.0;
     }
 
-    // the stone's aura: its own glow (frame 0), the energy taken in (frame 1), the glow gathering (frame 4)
-    // TODO: [perf] Guard frame 0 as frames 1 and 3 are guarded, but with `w0 > 0.0` here and in the zone's `streamed`
-    //  and `glow` below: w0 is a multiple of u.presence, so it is exactly 0 on the quiet screens between drops (the
-    //  start screen at rest, its most common state). There, 1 fetch per pixel over the whole screen and 3 of the
-    //  zone's 7 go to waste, multiplied by 0. Exact, so the image doesn't change. Same in Kindle.metal.
-    vec3 aura = sampleS(layer[0], uv).rgb * w0;
-    if (w1 > 0.001) aura += sampleS(layer[1], uv).rgb * w1;
-    if (w3 > 0.001) aura += sampleS(layer[3], uv).rgb * w3;
-    if (u.resting > 0.001) aura += sampleS(rest, uv).rgb * u.resting;   // the quiet screens' golden rim
-
-    // the painted aura alive. Its soft glow (the painting blurred) and its fine light (the painted rays, fibres and
-    // grain: the rest) move apart, each the painting's own light, nothing laid on it. Its fine light streams slowly
-    // outward from the stone along its own rays, swirling a little, strands of it brightening and fading as they go
-    // and glinting, never in step; broad swells of light travel out through its soft glow, which shifts slowly from
-    // side to side, its reach waxing and waning by sector; light travels slowly round the rim. All of it quicker as the
-    // energy quickens
-    float zone = (1.0 - stone) * (1.0 - smoothstep(280.0, 440.0, rH)) * step(0.001, u.presence + u.resting);
-    if (zone > 0.001) {
-        // streaming: two copies of the painted light carried outward, staggered by half a cycle and cross-faded so it
-        // streams on and never jumps, each place on its own phase so it never beats; still at the rim, so the stone's
-        // outline never moves
-        vec2 size = vec2(u.iw, u.ih);
-        vec2 across = vec2(-dir.y, dir.x);
-        // TODO: [perf] Four of the zone's seven valueNoise3 (`flow` here, `shift`, `reach` and `rimGain`'s below), each
-        //  8 hash3 and 7 mixes, depend only on the angle of `dir` about HEART and the clocks t and e, yet they run for
-        //  every pixel of a zone of radius 440 image px (~790 px on a 2400 px screen, its whole width), 30 to 60 times
-        //  a second, on the quiet screens' rim too. Work them out once a frame for a few thousand
-        //  angles into a 1-D RGBA16F texture (a tiny pass, or the CPU with glTexSubImage2D) and read it at
-        //  atan(dir.y, dir.x). It isn't bit-exact (interpolation), so judge it against the offline stills, and do the
-        //  same in Kindle.metal.
-        vec2 flow = dir + 0.25 * (2.0 * valueNoise3(vec3(dir * 1.8, t * 0.04 + 21.0)) - 1.0) * across;
-        // image px carried in a cycle: nothing at the rim, growing slowly away from it (the stone's mask blurred
-        // ~30 px), so no copy of the rim's bright line is ever carried out from it
-        float far = sampleSoft(marks, still / vec2(u.iw, u.ih), 5.0).r;
-        float carry = 22.0 * (1.0 - smoothstep(0.0, 0.4, far));
-        float cycle = e / 3.5 + noise(still / 200.0 + vec2(4.1, 8.3));
-        float ph1 = fract(cycle), ph2 = fract(cycle + 0.5);
-        float k1 = 1.0 - abs(2.0 * ph1 - 1.0), k2 = 1.0 - k1;
-        vec2 uv1 = (p - flow * carry * (ph1 - 0.5)) / size, uv2 = (p - flow * carry * (ph2 - 0.5)) / size;
-        vec3 streamed = (sampleS(layer[0], uv1).rgb * k1 + sampleS(layer[0], uv2).rgb * k2) * w0;
-        if (w1 > 0.001) streamed += (sampleS(layer[1], uv1).rgb * k1 + sampleS(layer[1], uv2).rgb * k2) * w1;
-        if (w3 > 0.001) streamed += (sampleS(layer[3], uv1).rgb * k1 + sampleS(layer[3], uv2).rgb * k2) * w3;
-        if (u.resting > 0.001) streamed += (sampleS(rest, uv1).rgb * k1 + sampleS(rest, uv2).rgb * k2) * u.resting;
-
-        vec3 glow = sampleSoft(layer[0], uv, 2.0).rgb * w0;
-        if (w1 > 0.001) glow += sampleSoft(layer[1], uv, 2.0).rgb * w1;
-        if (w3 > 0.001) glow += sampleSoft(layer[3], uv, 2.0).rgb * w3;
-        if (u.resting > 0.001) glow += sampleSoft(rest, uv, 2.0).rgb * u.resting;
-        vec3 fine = streamed - glow;
-        float run = valueNoise3(vec3(dir * 9.0, rH / 55.0 - e * 0.32));
-        float glint = valueNoise3(vec3(dir * 21.0 + 3.1, rH / 22.0 - e * 0.75));
-        float lively = 0.6 + 0.4 * u.charge;
-        float fineGain = max(0.0, 1.0 + lively * (0.75 * (2.0 * run - 1.0) + 0.35 * (2.0 * glint - 1.0)));
-        float shift = valueNoise3(vec3(dir * 1.4, t * 0.06 + 11.0));
-        float reach = valueNoise3(vec3(dir * 2.6, e * 0.08 + 5.0));
-        float swell = valueNoise3(vec3(dir * 2.2 + 9.0, rH / 120.0 - e * 0.2));
-        float glowGain = max(0.2, 1.0 + 0.16 * (2.0 * shift - 1.0) + 0.24 * (2.0 * reach - 1.0) * smoothstep(40.0, 260.0, rH)
-                                    + 0.3 * (2.0 * swell - 1.0) * smoothstep(20.0, 180.0, rH));
-        // TODO: [perf] `rim` is exactly 0 wherever near <= 0.02 or near >= 0.65, which is most of the zone. Write this
-        //  as `rim > 0.0 ? 1.0 + 0.5 * rim * (…) : 1.0` so its valueNoise3 (8 hash3) runs only in the thin band at the
-        //  stone's outline. Exact. Same in Kindle.metal.
-        float rimGain = 1.0 + 0.5 * rim * (2.0 * valueNoise3(vec3(dir * 4.5, t * 0.12 + e * 0.05 + 2.0)) - 1.0);
-        aura = mix(aura, max(glow * glowGain + fine * fineGain, 0.0) * rimGain, zone);
-    }
-    vec3 c = aura;
+    vec3 c = paintedAura(p, still, uv, dir, rH, rim, stone, vec3(w0, w1, w3));
     if (w2 > 0.001) c += sampleS(layer[2], uv).rgb * w2;
     if (w4 > 0.001) {
         // its light streams slowly outward along the filaments: two copies carried out, staggered by half a cycle and
@@ -335,17 +372,14 @@ void main() {
     float around = smoothstep(20.0, 70.0, rH) * exp(-sq(rH / 320.0)) * (1.0 - stone);
     float gain = u.gain * (1.0 + around * u.presence * 0.2 * u.voice);
     // and a play of light over the whole painting: broad soft patches of light drifting across it, very slowly
-    gain *= 0.88 + 0.24 * (0.6 * noise(still / 300.0 + vec2(t * 0.025, -t * 0.018))
-                         + 0.4 * noise(still / 120.0 + vec2(-t * 0.04, t * 0.03)));
+    gain *= ambientLight(still, t);
     float overflow = f4.x;
 
     // the stars of the open universe twinkle
     gain *= mix(1.0, 0.6 + 0.4 * sin(u.clock * (0.7 + 1.1 * starID) + starID * 90.0), starAmount * overflow);
 
-    float edge = smoothstep(0.0, 0.03, uv.y) * (1.0 - smoothstep(0.97, 1.0, uv.y))
-               * smoothstep(0.0, 0.03, uv.x) * (1.0 - smoothstep(0.97, 1.0, uv.x));
+    float edge = paintingEdge(uv);
     vec3 painted = (c * gain * edge + streamLight * u.gain) * vignette;
     vec3 col = mantra(mix(painted, rimStill, u.quiet), sp, text, atlas) * (1.0 - 0.92 * u.dim);
-    vec3 o = toSRGB(softclip(col)) + (hash(sp) - 0.5) / 255.0;
-    fragColor = vec4(o, 1.0);
+    fragColor = finishColor(col, sp);
 }

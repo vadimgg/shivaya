@@ -89,6 +89,7 @@ import app.chant.aumnamahshivaya.graphics.KindleRenderer
 import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
+import app.chant.aumnamahshivaya.graphics.SkyView
 import app.chant.aumnamahshivaya.graphics.rememberStormAtlas
 import app.chant.aumnamahshivaya.reminders.ChantReminder
 import app.chant.aumnamahshivaya.reminders.ReminderCenter
@@ -493,7 +494,7 @@ private fun Backdrop(change: ChantSwitch, aum: AumTuning, screen: Size, origin: 
 @Composable
 private fun Picture(chant: Chant, change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, dropTop: () -> Double) {
     when (chant) {
-        Chant.AUM_NAMAH_SHIVAYA -> KindleSky {
+        Chant.AUM_NAMAH_SHIVAYA -> KindleSky(resolution = SkyView.Resolution.ARTWORK) {
             KindleLight.resting(
                 aum.timings, frameSeconds() - change.restingSince, dropTop = dropTop(), only = change.tappedDrop,
             )

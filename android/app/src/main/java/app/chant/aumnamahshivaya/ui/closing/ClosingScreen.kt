@@ -39,6 +39,7 @@ import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
+import app.chant.aumnamahshivaya.graphics.SkyView
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences.AfterChant
 import app.chant.aumnamahshivaya.session.ChantSession
@@ -74,7 +75,9 @@ internal fun ClosingScreen(result: ChantSession.Result, controls: ChantControls)
             Chant.AUM_NAMAH_SHIVAYA -> {
                 val timings = AumTuning.current(LocalContext.current.assets)?.timings
                 val shownAt = remember { frameSeconds() }
-                if (timings != null) KindleSky { KindleLight.resting(timings, frameSeconds() - shownAt, drops = false) }
+                if (timings != null) KindleSky(resolution = SkyView.Resolution.ARTWORK) {
+                    KindleLight.resting(timings, frameSeconds() - shownAt, drops = false)
+                }
             }
             Chant.SHIVA_SHIVA -> {
                 val kailash by controls.kailash.collectAsState()

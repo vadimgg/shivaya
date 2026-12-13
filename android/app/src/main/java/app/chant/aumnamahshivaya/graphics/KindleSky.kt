@@ -17,13 +17,17 @@ import app.chant.aumnamahshivaya.theme.Stage
  * `light` is asked for on the main thread, once a frame, while the sky plays (SkyView).
  */
 @Composable
-internal fun KindleSky(playback: Playback = Playback.PLAYING, light: () -> KindleLight) {
+internal fun KindleSky(
+    playback: Playback = Playback.PLAYING,
+    resolution: SkyView.Resolution = SkyView.Resolution.NATIVE,
+    light: () -> KindleLight,
+) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val current by rememberUpdatedState(light)
     AndroidView(
         factory = { context ->
             val app = context.applicationContext
-            SkyView(context, lifecycle).apply {
+            SkyView(context, lifecycle, resolution = resolution).apply {
                 frame = {
                     val l = current()
                     SkyView.Frame(l.frameKey, l.framesPerSecond) { width, height ->

@@ -18,6 +18,7 @@ import app.chant.aumnamahshivaya.playback.Playback
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.roundToInt
 
 /**
  * Skips frames that would show what is already on screen. A frame is drawn when its key differs from the last one
@@ -75,8 +76,12 @@ internal class FailedFrames(private val most: Int = 3) {
  * opaque, its clear colour's alpha 0) showing what lies beneath it wherever its frames aren't: they are premultiplied.
  */
 @SuppressLint("ViewConstructor")
-internal class SkyView(context: Context, private val lifecycle: Lifecycle, opacity: Opacity = Opacity.OPAQUE) :
-    TextureView(context), TextureView.SurfaceTextureListener, Choreographer.FrameCallback, DefaultLifecycleObserver {
+internal class SkyView(
+    context: Context,
+    private val lifecycle: Lifecycle,
+    opacity: Opacity = Opacity.OPAQUE,
+    private val resolution: Resolution = Resolution.NATIVE,
+) : TextureView(context), TextureView.SurfaceTextureListener, Choreographer.FrameCallback, DefaultLifecycleObserver {
 
     /**
      * One frame: what it shows (`key`, for FrameSkip; null when every frame differs), how often frames are wanted from
@@ -93,6 +98,9 @@ internal class SkyView(context: Context, private val lifecycle: Lifecycle, opaci
 
     /** Whether what lies beneath the view shows through it. */
     enum class Opacity { OPAQUE, TRANSLUCENT }
+
+    /** The sky's buffer can be smaller than its view when the view contains artwork alone. */
+    enum class Resolution(val scale: Float) { NATIVE(1f), ARTWORK(0.75f) }
 
     /** Whether the app is in front, as iOS's AppActivity follows it. */
     private enum class Activity { ACTIVE, INACTIVE }
@@ -249,17 +257,35 @@ internal class SkyView(context: Context, private val lifecycle: Lifecycle, opaci
     }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-        generation += 1
-        SkyContext.run { glSurface = SkyContext.surface(texture) }
-        surface = Surface.Ready(width, height)
-        firstFrame = FirstFrame.OWED
-        apply()
+        val size = bufferSize(width, height)
+        recreateSurface(texture, size)
+        followSize(size)
     }
 
     /** A new size holds nothing yet: its first frame is always drawn. */
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
+        val size = bufferSize(width, height)
+        if (resolution != Resolution.NATIVE) recreateSurface(texture, size)
+        followSize(size)
+    }
+
+    private fun bufferSize(width: Int, height: Int) = Surface.Ready(
+        (width * resolution.scale).roundToInt().coerceAtLeast(1),
+        (height * resolution.scale).roundToInt().coerceAtLeast(1),
+    )
+
+    private fun recreateSurface(texture: SurfaceTexture, size: Surface.Ready) {
+        SkyContext.run {
+            glSurface?.let(SkyContext::release)
+            // TextureView sets its default size on layout. Set the artwork size before creating its EGL surface.
+            if (resolution != Resolution.NATIVE) texture.setDefaultBufferSize(size.width, size.height)
+            glSurface = SkyContext.surface(texture)
+        }
+    }
+
+    private fun followSize(size: Surface.Ready) {
         generation += 1
-        surface = Surface.Ready(width, height)
+        surface = size
         firstFrame = FirstFrame.OWED
         apply()
     }

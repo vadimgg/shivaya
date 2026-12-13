@@ -56,7 +56,7 @@ internal fun MeditationSky(
     AndroidView(
         factory = { context ->
             val app = context.applicationContext
-            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT).apply {
+            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, SkyView.Resolution.ARTWORK).apply {
                 frame = { coordinator.frame(currentState, currentAtlas, currentRate, app) }
                 released = { MeditationSky.ready()?.releaseScratch() }
                 applied = coordinator::restart

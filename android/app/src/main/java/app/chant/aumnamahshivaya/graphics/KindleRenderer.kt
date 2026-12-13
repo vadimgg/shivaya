@@ -19,6 +19,7 @@ internal class KindleRenderer private constructor(
     private val speckProgram: SkyProgram,
     private val frames: IntArray,
     private val rest: Int,
+    restingBand: IntRange,
     private val map: Int,
     private val marks: Int,
     private val atlas: MantraAtlas,
@@ -28,6 +29,7 @@ internal class KindleRenderer private constructor(
 
     /** KindleU and TextU in the painting's program, and TextU in the specks': their locations looked up once. */
     private val u = UniformFields(program, "u", KindleUniforms.entries)
+    private val rimOnlyLocation = program.location("rimOnly")
     private val text = TextFields(program, "text")
     private val speckText = TextFields(speckProgram, "t")
 
@@ -45,6 +47,7 @@ internal class KindleRenderer private constructor(
         program.sampler("atlas", ATLAS)
         for (i in 0 until 5) program.sampler("layer[$i]", LAYERS + i)
         program.sampler("rest", REST)
+        GLES30.glUniform2f(program.location("restingBand"), restingBand.first.toFloat(), (restingBand.last + 1).toFloat())
         GLES30.glUseProgram(0)
     }
 
@@ -53,6 +56,8 @@ internal class KindleRenderer private constructor(
      * height), centred. Kindle.metal's KindleU and TextU are set field by field, as iOS's encode sets them.
      */
     fun draw(l: KindleLight, w: Double, h: Double, baseY: Double, titleY: Double) {
+        val rimOnly = l.isRimAlone && l.progress == 0.0 &&
+            l.words.none { it.formed >= 0.001f && it.gone <= 0.999f }
         val placed = placement(aum, w, h, baseY)
         u[KindleUniforms.w] = w
         u[KindleUniforms.h] = h
@@ -87,15 +92,18 @@ internal class KindleRenderer private constructor(
 
         GLES30.glUseProgram(program.name)
         u.upload()
-        setText(text, l, w, h, titleY)
-        SkyContext.bindTexture(MAP, map)
+        GLES30.glUniform1i(rimOnlyLocation, if (rimOnly) 1 else 0)
         SkyContext.bindTexture(MARKS, marks)
-        SkyContext.bindTexture(ATLAS, atlas.texture)
-        for (i in 0 until 5) SkyContext.bindTexture(LAYERS + i, frames[i])
         SkyContext.bindTexture(REST, rest)
+        if (!rimOnly) {
+            setText(text, l, w, h, titleY)
+            SkyContext.bindTexture(MAP, map)
+            SkyContext.bindTexture(ATLAS, atlas.texture)
+            for (i in 0 until 5) SkyContext.bindTexture(LAYERS + i, frames[i])
+        }
         SkyContext.drawFullScreen()
 
-        if (l.words.none { it.formed > 0.001f && it.gone < 0.999f }) return    // no word forming or going
+        if (rimOnly || l.words.none { it.formed > 0.001f && it.gone < 0.999f }) return
         GLES30.glEnable(GLES30.GL_BLEND)                                     // the specks, added on
         GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE)
         GLES30.glUseProgram(speckProgram.name)
@@ -248,6 +256,7 @@ internal class KindleRenderer private constructor(
         private const val MARKS = 1
         private const val ATLAS = 2
         private const val LAYERS = 3
+        private const val RESTING_INDEX = 5
         private const val REST = 8
 
         /** Where the painting lies: drawable px = (x, y) + image px × scale. */
@@ -289,6 +298,7 @@ internal class KindleRenderer private constructor(
             val aum: AumTuning,
             val layers: IntArray,
             val rest: Int,
+            val restingBand: IntRange,
             val map: Int,
             val marks: Int,
             val atlas: MantraAtlas.Drawing,
@@ -298,6 +308,21 @@ internal class KindleRenderer private constructor(
                 val textures = layers + intArrayOf(rest, map, marks)
                 GLES30.glDeleteTextures(textures.size, textures, 0)
             }
+        }
+
+        /** The rim's lit rows plus room for shader drift, texture filtering and the halo. Computed once during load. */
+        private fun restingBand(bitmap: Bitmap): IntRange {
+            val rows = 0 until bitmap.height
+            val pixels = IntArray(bitmap.width)
+            fun hasLight(row: Int): Boolean {
+                bitmap.getPixels(pixels, 0, bitmap.width, 0, row, bitmap.width, 1)
+                // Ignore values at or below one sRGB step, around the shader's dithering floor.
+                return pixels.any { (it and 0x00FEFEFE) != 0 }
+            }
+            val top = rows.firstOrNull(::hasLight) ?: return rows
+            val bottom = rows.reversed().first(::hasLight)
+            val padding = 48 // image px, covering drift, fine-light movement and filtering
+            return (top - padding).coerceAtLeast(0)..(bottom + padding).coerceAtMost(rows.last)
         }
 
         /**
@@ -325,6 +350,7 @@ internal class KindleRenderer private constructor(
             }
             // the layers of light, and the stone's mask, with mipmaps: the shader reads them blurred too (the aura's
             // soft glow apart from its fine light; how near the stone)
+            val restingBand = restingBand(bitmaps[RESTING_INDEX])
             fun upload(bitmap: Bitmap, srgb: Boolean, mipmaps: Boolean): Int? {
                 val pixels = SkyContext.pixels(bitmap)
                 return SkyContext.step { SkyContext.texture(pixels, srgb, mipmaps) }
@@ -339,7 +365,8 @@ internal class KindleRenderer private constructor(
             return Parts(
                 aum = aum,
                 layers = textures.subList(0, 5).toIntArray(),
-                rest = textures[5],
+                rest = textures[RESTING_INDEX],
+                restingBand = restingBand,
                 map = textures[6],
                 marks = textures[7],
                 atlas = drawing.get(),
@@ -363,6 +390,7 @@ internal class KindleRenderer private constructor(
                 speckProgram = speckProgram,
                 frames = parts.layers,
                 rest = parts.rest,
+                restingBand = parts.restingBand,
                 map = parts.map,
                 marks = parts.marks,
                 atlas = MantraAtlas.upload(parts.atlas),
