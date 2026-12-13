@@ -4,6 +4,7 @@ import app.chant.aumnamahshivaya.Shared
 import app.chant.aumnamahshivaya.TestTimelines
 import app.chant.aumnamahshivaya.chant.ChantTimeline
 import app.chant.aumnamahshivaya.ui.session.ShivaLyrics
+import app.chant.aumnamahshivaya.ui.session.aumLyric
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -12,6 +13,31 @@ import org.junit.Test
 
 /** The skies' choreography sampled at fixed moments and compared with shared/fixtures, as iOS's ChoreographyTests. */
 class ChoreographyTest {
+    @Test
+    fun aumLyricsFadeWithinEachWordWithoutShowingDuringSilence() {
+        val timeline = TestTimelines.aum
+        val cycle = checkNotNull(timeline.cycle(0))
+        assertNull(aumLyric(timeline, cycle.aum - 0.01))
+        for ((start, word) in listOf(cycle.aum to "AUM", cycle.namah to "Namah", cycle.shivaya to "Shivaya")) {
+            val cue = checkNotNull(aumLyric(timeline, start))
+            assertEquals(word, cue.word.latin)
+            assertEquals(0.0, cue.opacity(cue.start), 1e-9)
+            assertEquals(1.0, cue.opacity((cue.start + cue.end) / 2), 1e-9)
+            assertEquals(0.0, cue.opacity(cue.end), 1e-9)
+        }
+        assertNull(aumLyric(timeline, cycle.voiceEnd))
+    }
+
+    @Test
+    fun shivaWindCarriesSnowThroughTheDrumPeakAndIntoTheNextPhrase() {
+        val crest = ShivaWind.at(6.67, phraseIndex = 0)
+        val settled = ShivaWind.at(11.5, phraseIndex = 0)
+        val next = ShivaWind.at(-7.0, phraseIndex = 1)
+        assertEquals(1.0, crest.push, 1e-9)
+        assertEquals(0.0, settled.push, 1e-9)
+        assertEquals(settled.swept, next.swept, 1e-9)
+    }
+
     /** aum.json's timings. */
     private val timings = Shared.aum.timings
 

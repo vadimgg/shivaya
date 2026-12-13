@@ -79,7 +79,7 @@ internal data class ChantChange(val since: Double, val size: Size, val origin: O
  */
 internal fun Modifier.blizzardReveal(playback: BlizzardPlayback?, weather: BlizzardWeather.Weather): Modifier = composed {
     val snowing = weather == BlizzardWeather.Weather.SNOWING
-    val frame = frameTime(paused = !snowing)
+    val frame = frameTime(paused = !snowing, minimumInterval = 1.0 / BlizzardWeather.FRAMES_PER_SECOND)
     graphicsLayer {
         frame.value
         // The storm is at its thickest through this part of the 3.25s clip.

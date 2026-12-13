@@ -49,6 +49,7 @@ internal fun MeditationSky(
     state: (() -> MeditationSky.State)?,
     stormAtlas: KailashRenderer.StormAtlas?,
     playback: Playback,
+    resolution: SkyView.Resolution,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentState by rememberUpdatedState(state)
@@ -58,7 +59,7 @@ internal fun MeditationSky(
     AndroidView(
         factory = { context ->
             val app = context.applicationContext
-            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, SkyView.Resolution.ARTWORK).apply {
+            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, resolution).apply {
                 frame = { coordinator.frame(currentState, currentAtlas, currentRate, app) }
                 released = { MeditationSky.ready()?.releaseScratch() }
                 applied = coordinator::restart
@@ -186,11 +187,12 @@ internal fun ShivaBackdrop(
     framesPerSecond: Int = 30,
     storm: ShivaBackdrop.Storm = ShivaBackdrop.Storm.PAINTED,
     playback: Playback = Playback.PLAYING,
+    resolution: SkyView.Resolution = SkyView.Resolution.ARTWORK,
     state: (() -> MeditationSky.State)? = null,
 ) {
     val stormAtlas = rememberStormAtlas(hold = storm == ShivaBackdrop.Storm.BAKED)
     Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-        MeditationSky(framesPerSecond, state, stormAtlas, playback)
+        MeditationSky(framesPerSecond, state, stormAtlas, playback, resolution)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil() }.background(Color.Black))
     }
 }

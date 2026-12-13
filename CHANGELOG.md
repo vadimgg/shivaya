@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] — 2026-12-14
+
+Android update for smoother chant transitions and playback.
+
+- Aum Namah Shivaya lyrics keep the warm gold lettering, Devanagari, and fine ornaments from iOS, with a simple rise and fade.
+- Shiva Shiva's snowfall and lighting take less rendering work during the reveal. Switching chants in either direction prepares the incoming scene ahead of time.
+- Visuals Off holds the scenery and updates lyrics, counts, and controls immediately. Playback timing keeps moving steadily between audio position updates.
+- The paused heading sits above the lyrics, with playback controls below.
+
 ## [0.1.0-beta.2] — 2026-12-13
 
 Android performance update for the start screen and chant animations.

@@ -39,12 +39,12 @@ struct KailashU {
     float aware;
     float shiva;                // how much of him may show: 0 on the start screen (the night sky alone), 1 in a session
     float crownX, crownY, crownRadius, crownFeather, skyVisibility, starVisibility;
-    float stormTime, stormAtlasTime, stormPhraseIndex, stormAmount;
+    float stormTime, stormBeat, stormAmount, windPush, windSwept;
     float gustAge;              // start screen: seconds since its latest gust rose (ShivaGusts), −1 none
     float gustReach;            // …and how far its wave of light has gone from the summit, in screen heights
-    // the baked storm clip (kailash.json's storm): its frames (0 with no atlas), rate and grid, the second its sung
-    // phrase begins, its length, and whether its colour planes are there (1) or only the blue (0)
-    float stormFrames, stormFPS, stormColumns, stormRows, stormLeadIn, stormLength, stormChroma;
+    // The baked storm's atlas grid, current tiles, their blend, and whether the colour plane is present.
+    float stormColumns, stormRows, stormChroma, stormBlend;
+    float stormTileAX, stormTileAY, stormTileBX, stormTileBY, stormFrameMix;
 };
 
 // The canvas, the summit and the tuning below come from shared/chant-assets/kailash.json (KailashConstants.glsl), which
@@ -268,23 +268,20 @@ vec3 stormColor(sampler2D chroma, vec2 grid, vec2 tile, vec2 local, float blue) 
 /// Full-resolution flake detail comes from the blue plane. The companion recovers the rendered color.
 // The atlas and chroma reads follow early returns that differ pixel by pixel, so they read level 0 (textureLod): the
 // planes have that level alone (glTexStorage2D with 1), so it is the image Metal's `s` samples.
-vec3 blenderStorm(sampler2D atlas, sampler2D chroma, KailashU u, vec2 canvas, float t) {
+vec3 blenderStorm(sampler2D atlas, sampler2D chroma, KailashU u, vec2 canvas) {
     vec2 local = (canvas - vec2(30.0, 0.0)) / vec2(964.0, 1072.0);
     if (any(lessThanEqual(local, vec2(0.0))) || any(greaterThanEqual(local, vec2(1.0)))) return vec3(0.0);
 
     vec2 grid = vec2(u.stormColumns, u.stormRows);
-    uint columns = uint(u.stormColumns), last = uint(u.stormFrames) - 1u;
     // the tiles as a fraction of the atlas: textureSize, so an atlas scaled down to fit the GPU (whole tiles each)
     // samples the same
     vec2 tileSize = vec2(textureSize(atlas, 0)) / grid;
     vec2 pixel = clamp(local * tileSize, vec2(0.5), tileSize - 0.5);
-    float frame = min(t * u.stormFPS, float(last));
-    uint a = uint(frame), b = min(a + 1u, last);
     vec2 atlasSize = tileSize * grid;
-    vec2 tileA = vec2(float(a % columns), float(a / columns)), tileB = vec2(float(b % columns), float(b / columns));
+    vec2 tileA = vec2(u.stormTileAX, u.stormTileAY), tileB = vec2(u.stormTileBX, u.stormTileBY);
     float v0 = textureLod(atlas, (tileA * tileSize + pixel) / atlasSize, 0.0).r;
-    float v1 = textureLod(atlas, (tileB * tileSize + pixel) / atlasSize, 0.0).r;
-    float blue = mix(v0 * v0, v1 * v1, fract(frame));
+    float v1 = u.stormFrameMix > 0.0 ? textureLod(atlas, (tileB * tileSize + pixel) / atlasSize, 0.0).r : v0;
+    float blue = mix(v0 * v0, v1 * v1, u.stormFrameMix);
     if (blue == 0.0) return vec3(0.0);
     float side = smoothstep(0.0, 0.10, min(local.x, 1.0 - local.x));
     float fade = side * smoothstep(0.0, 0.22, 1.0 - local.y);
@@ -293,8 +290,10 @@ vec3 blenderStorm(sampler2D atlas, sampler2D chroma, KailashU u, vec2 canvas, fl
         vec3 color = mix(vec3(0.11, 0.31, 1), vec3(0.48, 0.70, 1), smoothstep(0.08, 0.42, blue * fade));
         return color * blue * fade;
     }
-    return mix(stormColor(chroma, grid, tileA, local, v0 * v0), stormColor(chroma, grid, tileB, local, v1 * v1),
-               fract(frame)) * fade;
+    vec3 colorA = v0 > 0.0 ? stormColor(chroma, grid, tileA, local, v0 * v0) : vec3(0.0);
+    if (u.stormFrameMix == 0.0) return colorA * fade;
+    vec3 colorB = v1 > 0.0 ? stormColor(chroma, grid, tileB, local, v1 * v1) : vec3(0.0);
+    return mix(colorA, colorB, u.stormFrameMix) * fade;
 }
 
 vec3 scatterLight(vec3 col, vec3 light) {
@@ -302,12 +301,6 @@ vec3 scatterLight(vec3 col, vec3 light) {
     vec3 linear = mix(display / 12.92, pow((display + 0.055) / 1.055, vec3(2.4)), vec3(greaterThan(display, vec3(0.04045))));
     vec3 lit = screen(linear, light);
     return mix(lit * 12.92, 1.055 * pow(lit, vec3(1.0 / 2.4)) - 0.055, vec3(greaterThan(lit, vec3(0.0031308))));
-}
-
-// Integral of a smooth change in wind speed. When a gust eases, the snow keeps the distance it traveled.
-float windTravel(float t, float start, float end) {
-    float u = saturate((t - start) / (end - start));
-    return (end - start) * u * u * u * (1.0 - 0.5 * u) + max(0.0, t - end);
 }
 
 float driftingFlakes(vec2 p, float t, vec2 flow, vec2 velocity, float push,
@@ -319,20 +312,29 @@ float driftingFlakes(vec2 p, float t, vec2 flow, vec2 velocity, float push,
     vec2 q = carried / spacing;
     vec2 cell = floor(q);
     float h = hash(cell + seed);
+    // Even the thickest patch cannot make this cell visible.
+    if (h <= 0.45 - 0.19 * push) return 0.0;
     float k = hash(cell + seed + 31.0);
     vec2 offset = 0.22 + 0.56 * vec2(hash(cell + seed + 11.0), hash(cell + seed + 71.0));
     vec2 d = (fract(q) - offset) * spacing;
+    float radius = scale * mix(0.30, 1.08, k * k);
+    // Beyond 4.5 times the widest possible radius the Gaussian is below a display step.
+    float bound = 4.5 * 2.36 * radius;
+    if (length_squared(d) > bound * bound) return 0.0;
     float patchy = noise(carried / vec2(142, 105) + seed);          // Metal's `patch` (a word GLSL keeps)
     float visible = smoothstep(0.69 - 0.24 * patchy - 0.19 * push, 0.92 - 0.18 * patchy, h);
+    if (visible == 0.0) return 0.0;
     vec2 flutter = vec2(13.0 * cos(a) - 5.0 * cos(b * 1.69), 12.0 * cos(b) + 7.0 * sin(a * 1.62));
     vec2 direction = velocity + flutter;
-    float rotation = atan(direction.y, direction.x) + 0.32 * sin(b + h * 6.0);
-    vec2 along = vec2(cos(rotation), sin(rotation));
+    float speed = length(direction);
+    vec2 heading = speed > 0.0001 ? direction / speed : vec2(1.0, 0.0);
+    float turn = 0.32 * sin(b + h * 6.0);
+    vec2 along = cos(turn) * heading + sin(turn) * vec2(-heading.y, heading.x);
     vec2 across = vec2(-along.y, along.x);
-    float radius = scale * mix(0.30, 1.08, k * k);
-    vec2 size = vec2(radius * (1.22 + 1.14 * smoothstep(8.0, 76.0, length(direction))), radius);
+    vec2 size = vec2(radius * (1.22 + 1.14 * smoothstep(8.0, 76.0, speed)), radius);
     vec2 flake = vec2(dot(d, along), dot(d, across)) / size;
-    float glint = 0.46 + 0.54 * pow(0.5 + 0.5 * sin(t * (1.7 + 2.3 * k) + h * 12.0), 4.0);   // Metal's `reflect`
+    float flash = 0.5 + 0.5 * sin(t * (1.7 + 2.3 * k) + h * 12.0);
+    float glint = 0.46 + 0.54 * flash * flash * flash * flash;
     return exp(-0.52 * length_squared(flake)) * visible * glint * mix(0.56, 1.0, k);
 }
 
@@ -340,23 +342,6 @@ struct SnowWind {
     float push;
     float swept;
 };
-
-SnowWind stormWind(float t, float phraseIndex) {
-    // The returning drum lands 4.16 s after the first "Shiva" in both recorded patterns.
-    const float starts[4] = float[4](-6.84, -4.85, 4.16, 4.76);
-    const float crests[4] = float[4](-5.45, 0.85, 5.01, 6.67);
-    const float eases[4] = float[4](-4.65, 1.85, 7.08, 7.08);
-    const float rests[4] = float[4](-2.75, 3.05, 10.25, 10.25);
-    const float gains[4] = float[4](0.19, 0.60, 0.36, 0.64);
-    SnowWind wind = SnowWind(0.0, 0.0);
-    for (int i = 0; i < 4; ++i) {
-        wind.push += gains[i] * (smoothstep(starts[i], crests[i], t) - smoothstep(eases[i], rests[i], t));
-        float travel = windTravel(t, starts[i], crests[i]) - windTravel(t, eases[i], rests[i]);
-        float cycle = 0.5 * (eases[i] + rests[i] - starts[i] - crests[i]);
-        wind.swept += gains[i] * (travel + phraseIndex * cycle);
-    }
-    return wind;
-}
 
 struct AirborneSnow {
     float flakes;
@@ -446,7 +431,6 @@ struct BloomU {
     vec2 texel;                 // 1 / the target's size (px → uv)
     vec2 step;                  // one source px (uv), along the blur's way for bloomBlur
     float threshold;            // bloomBright: 0 its bright light (from BLOOM_THRESHOLD), −1 all of it (a smaller copy)
-    float sigma;                // bloomBlur: its width, in source px
     float bottomShade;
 };
 

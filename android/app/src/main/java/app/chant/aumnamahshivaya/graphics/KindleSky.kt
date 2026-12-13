@@ -13,32 +13,30 @@ import app.chant.aumnamahshivaya.theme.Stage
 
 /**
  * A screen's sky: the painting, drawn each frame from the `KindleLight` that `light` returns (KindleRenderer.kt, the
- * shaders' Kindle.glsl), its foot at `Stage.kindleY` and the session's words at `Stage.sessionWordY`, as iOS's KindleSky.
+ * shaders' Kindle.glsl), its foot at `Stage.kindleY`, as iOS's KindleSky.
  * `light` is asked for on the main thread, once a frame, while the sky plays (SkyView).
  */
 @Composable
 internal fun KindleSky(
     playback: Playback = Playback.PLAYING,
-    resolution: SkyView.Resolution = SkyView.Resolution.NATIVE,
+    resolution: SkyView.Resolution = SkyView.Resolution.ARTWORK_1080,
     maxFramesPerSecond: Int = 60,
     light: () -> KindleLight,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val current by rememberUpdatedState(light)
+    val currentMaxRate by rememberUpdatedState(maxFramesPerSecond)
     AndroidView(
         factory = { context ->
             val app = context.applicationContext
             SkyView(context, lifecycle, resolution = resolution).apply {
                 frame = {
                     val l = current()
-                    SkyView.Frame(l.frameKey, minOf(l.framesPerSecond, maxFramesPerSecond)) { width, height ->
+                    SkyView.Frame(l.frameKey, minOf(l.framesPerSecond, currentMaxRate)) { width, height ->
                         val renderer = KindleSkyRenderer.made(app) ?: return@Frame KindleSkyRenderer.missing
-                        renderer.draw(l, width, height, Stage.kindleY, Stage.sessionWordY, resolution)
+                        renderer.draw(l, width, height, Stage.kindleY)
                         SkyView.Drawn.DRAWN
                     }
-                }
-                if (resolution == SkyView.Resolution.NATIVE) {
-                    released = { KindleSkyRenderer.ready?.releasePainting() }
                 }
             }
         },
@@ -66,14 +64,13 @@ internal object KindleSky {
  */
 private object KindleSkyRenderer {
     private val renderer = GlOnce<KindleRenderer>()
-    val ready get() = renderer.ready
 
     /** What a frame comes to while there is no renderer: waiting while it is made, failed if it couldn't be. */
     val missing: SkyView.Drawn get() = renderer.missing
 
     fun made(context: Context): KindleRenderer? = renderer.load(
         "Kindle's renderer",
-        prepare = { KindleRenderer.prepare(context.assets, context.resources) },
+        prepare = { KindleRenderer.prepare(context.assets) },
         make = { parts -> KindleRenderer.create(context.assets, parts) },
     )
 }

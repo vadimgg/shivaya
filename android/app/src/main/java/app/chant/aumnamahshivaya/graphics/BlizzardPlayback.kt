@@ -61,25 +61,10 @@ internal class BlizzardPlayback private constructor(context: Context) {
 
         enum class State { MADE, RELEASED }
 
-        /**
-         * Takes the latest frame the decoder has sent (the context current), passing over any sent before it: a
-         * SurfaceTexture hands its frames over one at a time, in order, so a drawing slower than the movie would fall
-         * behind its clock.
-         */
+        /** Acquires the most recent decoded frame with this texture's context current. */
         fun latch() {
-            // each take moves on by one frame, if one is waiting: until the frame stays the same
-            var taken = 0
-            do {
-                val before = surfaceTexture.timestamp
-                surfaceTexture.updateTexImage()
-                taken += 1
-            } while (surfaceTexture.timestamp != before && taken < MOST_WAITING)
+            surfaceTexture.updateTexImage()
             surfaceTexture.getTransformMatrix(transform)
-        }
-
-        private companion object {
-            /** At most how many waiting frames one drawing passes over. */
-            const val MOST_WAITING = 16
         }
 
         fun release() {
@@ -263,7 +248,7 @@ internal class BlizzardPlayback private constructor(context: Context) {
 @Composable
 internal fun BlizzardWeather(movie: BlizzardPlayback, weather: BlizzardWeather.Weather) {
     val snowing = weather == BlizzardWeather.Weather.SNOWING
-    val frame = frameTime(paused = !snowing)
+    val frame = frameTime(paused = !snowing, minimumInterval = 1.0 / BlizzardWeather.FRAMES_PER_SECOND)
     val elapsed = { if (snowing) movie.elapsed else 0.0 }
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (snowing) 1f else 0f }) {
         Canvas(Modifier.fillMaxSize()) {
@@ -279,6 +264,8 @@ internal fun BlizzardWeather(movie: BlizzardPlayback, weather: BlizzardWeather.W
 }
 
 internal object BlizzardWeather {
+    const val FRAMES_PER_SECOND = 30
+
     /** Whether the change of chant snows: its movie followed and shown, or held and hidden. */
     enum class Weather { SNOWING, CLEAR }
 }
@@ -323,7 +310,7 @@ private fun DrawScope.drawEdgeFlakes(t: Double) {
 
 /**
  * The movie over the skies (iOS: BlizzardOverlay, an AVPlayerLayer filling its view aspect-filled): a translucent sky
- * view drawing the movie's latest frame each display frame while `playback` plays, its colour and alpha put back
+ * view drawing the movie's latest frame at the transition's pace while `playback` plays, its colour and alpha put back
  * together, through `mask`'s feather (blizzardFragment.frag).
  */
 @Composable
@@ -334,16 +321,16 @@ internal fun BlizzardOverlay(movie: BlizzardPlayback, playback: Playback, mask: 
     AndroidView(
         factory = { context ->
             val assets = context.applicationContext.assets
-            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT).apply {
+            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, SkyView.Resolution.ARTWORK_1080).apply {
                 frame = {
                     when (val movie = currentMovie.readiness) {
                         BlizzardPlayback.Readiness.Waiting ->
-                            SkyView.Frame(key = null, framesPerSecond = 60) { _, _ -> SkyView.Drawn.WAITING }
+                            SkyView.Frame(key = null, framesPerSecond = BlizzardWeather.FRAMES_PER_SECOND) { _, _ -> SkyView.Drawn.WAITING }
                         BlizzardPlayback.Readiness.Failed ->
-                            SkyView.Frame(key = null, framesPerSecond = 60) { _, _ -> SkyView.Drawn.FAILED }
+                            SkyView.Frame(key = null, framesPerSecond = BlizzardWeather.FRAMES_PER_SECOND) { _, _ -> SkyView.Drawn.FAILED }
                         is BlizzardPlayback.Readiness.Ready -> {
                             val m = currentMask()
-                            SkyView.Frame(key = null, framesPerSecond = 60) { width, height ->
+                            SkyView.Frame(key = null, framesPerSecond = BlizzardWeather.FRAMES_PER_SECOND) { width, height ->
                                 BlizzardOverlay.draw(
                                     assets, movie.frames, width, height, movie.width / 2f, movie.height.toFloat(), m,
                                 )

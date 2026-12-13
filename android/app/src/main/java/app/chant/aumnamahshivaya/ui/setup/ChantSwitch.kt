@@ -10,6 +10,7 @@ import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.BlizzardPlayback
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.ShivaGusts
+import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantSession
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,7 @@ internal class ChantSwitch(
         val phase: Phase,
         /** How long Aum's resting drop takes to fall (aum.json's, iOS's KindleLight.restingDropTime). */
         private val restingDropTime: Double,
+        val outgoingPlayback: Playback = Playback.PLAYING,
     ) {
         /**
          * Dropping: Aum's drop falls toward the stone. Gathering: the snow gathers over Shiva's picture. Revealing: the
@@ -142,6 +144,16 @@ internal class ChantSwitch(
             return listOf(handoff.from, handoff.from.other)
         }
 
+    /** Holds the outgoing scene once its part is finished, and readies Aum's rim under the snow. */
+    fun picturePlayback(chant: Chant): Playback {
+        val current = handoff?.takeIf { it.isActive } ?: return Playback.PLAYING
+        return when {
+            chant == current.from -> current.outgoingPlayback
+            current.effect == ChantChange.Effect.SNOW || current.phase == Handoff.Phase.Revealing -> Playback.PLAYING
+            else -> Playback.PAUSED
+        }
+    }
+
     fun appeared() {
         restingSince = clock()
         gustsFrom = restingSince
@@ -220,7 +232,8 @@ internal class ChantSwitch(
             blizzard?.start()
             Handoff.Departure.Snow
         }
-        val cue = Handoff(chant, at, departure, phase, timings.restingDropTime)
+        val outgoing = if (departure == Handoff.Departure.Snow) Playback.PAUSED else Playback.PLAYING
+        val cue = Handoff(chant, at, departure, phase, timings.restingDropTime, outgoing)
         handoff = cue
         // Bring up the rim under the gust. Its first idle drop still follows the clearing snow.
         if (phase == Handoff.Phase.Gathering) restingSince = at - 0.12
@@ -260,6 +273,8 @@ internal class ChantSwitch(
     private suspend fun finishCrown(cue: Handoff) {
         if (!wait(until = cue.titleAt, cue)) return
         reveal(cue)
+        if (!wait(until = cue.revealAt + CROWN_SPLASH_TIME, cue)) return
+        handoff = handoff?.copy(outgoingPlayback = Playback.PAUSED)
         if (!wait(until = cue.revealAt + cue.effect.duration + 0.05, cue)) return
         settle(clock())
         if (!wait(until = cue.revealAt + glowDuration, cue)) return
@@ -295,6 +310,9 @@ internal class ChantSwitch(
             controls.phase.value is ChantSession.Phase.Setup
 
     companion object {
+        /** The last small streaks have landed by this time after the drop reaches the crown. */
+        private const val CROWN_SPLASH_TIME = 0.9
+
         /** How far into its change (at the effect's pace) the new title has gathered in full. */
         const val titleGatheredAt = 2.7
 

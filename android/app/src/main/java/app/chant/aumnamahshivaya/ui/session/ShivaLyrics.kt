@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
  * (shivaLyric.frag) into a view of its own, at 30 frames a second while it plays and the app is in front.
  */
 @Composable
-internal fun ShivaLyrics(timeline: ChantTimeline, playback: Playback, sample: () -> ShivaLyrics.Sample) {
+internal fun ShivaLyrics(timeline: ChantTimeline, playback: Playback, sample: () -> LyricSample) {
     val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mask by produceState(ShivaLyrics.mask) {
@@ -93,10 +93,10 @@ internal fun ShivaLyrics(timeline: ChantTimeline, playback: Playback, sample: ()
 }
 
 /** ShivaLyrics' timing, its masks and its layout (iOS: ShivaLyrics' statics); its GL drawing is KindleRenderer.Lyric. */
-internal object ShivaLyrics {
-    /** Where the chant is, and how dimmed the screen. */
-    data class Sample(val time: Double, val dim: Double, val animated: Boolean)
+/** The shared playback display inputs for a lyric. */
+internal data class LyricSample(val time: Double, val dim: Double, val animated: Boolean)
 
+internal object ShivaLyrics {
     /** The light of a sung word: its print, its wider glow, its rise (pt) and the stage's soft edge (pt). */
     data class Level(val ink: Double, val glow: Double, val offset: Double, val maskEdge: Double)
     val held = Level(1.0, 1.0, 0.0, MantraAtlas.slotHeight.toDouble())

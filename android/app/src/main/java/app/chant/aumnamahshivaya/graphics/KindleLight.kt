@@ -168,11 +168,12 @@ internal data class KindleLight(
             quiet: Double = 0.0,
             dim: Double = 0.0,
             picture: Picture = Picture.CHANT,
+            showWords: Boolean = true,
         ): KindleLight {
             /** The recitation begun `lead` seconds from now (−1 before the first). */
             fun recitation(ahead: Double): Int = timeline.started(at = t + ahead) - 1
-            val wordsRecitation = recitation(ahead = 0.3)
-            val words = timeline.cycle(index = wordsRecitation)?.let { words(it, t) } ?: noWords
+            val words = if (showWords) timeline.cycle(index = recitation(ahead = 0.3))?.let { words(it, t) } ?: noWords
+                else noWords
             if (picture != Picture.CHANT) {
                 return KindleLight(
                     dropTop = timings.sessionDropTop, quiet = quiet, quietRim = 0.8, dim = dim,

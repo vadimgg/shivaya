@@ -7,6 +7,8 @@ import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import java.nio.ByteBuffer
 import java.nio.Buffer
+import app.chant.aumnamahshivaya.animation.smoothstep
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -96,10 +98,11 @@ internal class KailashRenderer private constructor(
         W("w"), H("h"), OX("ox"), OY("oy"), S("s"), CLOCK("clock"), AWARE("aware"), SHIVA("shiva"),
         CROWN_X("crownX"), CROWN_Y("crownY"), CROWN_RADIUS("crownRadius"), CROWN_FEATHER("crownFeather"),
         SKY_VISIBILITY("skyVisibility"), STAR_VISIBILITY("starVisibility"),
-        STORM_TIME("stormTime"), STORM_ATLAS_TIME("stormAtlasTime"), STORM_PHRASE_INDEX("stormPhraseIndex"),
-        STORM_AMOUNT("stormAmount"), GUST_AGE("gustAge"), GUST_REACH("gustReach"),
-        STORM_FRAMES("stormFrames"), STORM_FPS("stormFPS"), STORM_COLUMNS("stormColumns"), STORM_ROWS("stormRows"),
-        STORM_LEAD_IN("stormLeadIn"), STORM_LENGTH("stormLength"), STORM_CHROMA("stormChroma"),
+        STORM_TIME("stormTime"), STORM_BEAT("stormBeat"), STORM_AMOUNT("stormAmount"), WIND_PUSH("windPush"), WIND_SWEPT("windSwept"),
+        GUST_AGE("gustAge"), GUST_REACH("gustReach"),
+        STORM_COLUMNS("stormColumns"), STORM_ROWS("stormRows"), STORM_CHROMA("stormChroma"), STORM_BLEND("stormBlend"),
+        STORM_TILE_AX("stormTileAX"), STORM_TILE_AY("stormTileAY"), STORM_TILE_BX("stormTileBX"), STORM_TILE_BY("stormTileBY"),
+        STORM_FRAME_MIX("stormFrameMix"),
     }
 
     /**
@@ -132,7 +135,7 @@ internal class KailashRenderer private constructor(
 
     /** Kailash.glsl's BloomU, field for field in its order: each set as "b.<uniform>". */
     internal enum class BloomField(val uniform: String) {
-        TEXEL("texel"), STEP("step"), THRESHOLD("threshold"), SIGMA("sigma"), BOTTOM_SHADE("bottomShade"),
+        TEXEL("texel"), STEP("step"), THRESHOLD("threshold"), BOTTOM_SHADE("bottomShade"),
     }
 
     /**
@@ -149,6 +152,8 @@ internal class KailashRenderer private constructor(
             samplers.forEachIndexed { unit, sampler -> GLES30.glUniform1i(location(program, sampler), unit) }
         }
     }
+
+    private val blurTaps = location(blur.program, "taps[0]")
 
     /** The picture drawn apart and its glow's steps, at one drawable size (made again when it changes). */
     private class Scratch(val scene: SkyTarget, val near: SkyTarget, val nearBlur: SkyTarget, val far: SkyTarget, val farBlur: SkyTarget) {
@@ -175,11 +180,11 @@ internal class KailashRenderer private constructor(
         val far = scratch.far
         near.begin()
         run(bright, near.texelX, near.texelY, scene.texelX, scene.texelY, scene)
-        blurGlow(near, scratch.nearBlur, sigma = 3f)
+        blurGlow(near, scratch.nearBlur, nearKernel)
         // and at an eighth, wider (σ 4 px there ≈ 32 on the screen)
         far.begin()
         run(bright, far.texelX, far.texelY, near.texelX * 0.5f, near.texelY * 0.5f, near, threshold = -1f)
-        blurGlow(far, scratch.farBlur, sigma = 4f)
+        blurGlow(far, scratch.farBlur, farKernel)
         // back to the view's own surface, as SkyContext.present left it, after the offscreen passes
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, w, h)
@@ -226,13 +231,12 @@ internal class KailashRenderer private constructor(
      */
     private fun run(
         bloom: Bloom, texelX: Float, texelY: Float, stepX: Float, stepY: Float, source: SkyTarget,
-        near: SkyTarget? = null, far: SkyTarget? = null, threshold: Float = 0f, sigma: Float = 0f, bottomShade: Float = 0f,
+        near: SkyTarget? = null, far: SkyTarget? = null, threshold: Float = 0f, bottomShade: Float = 0f,
     ) {
         GLES30.glUseProgram(bloom.program)
         GLES30.glUniform2f(bloom[BloomField.TEXEL], texelX, texelY)
         GLES30.glUniform2f(bloom[BloomField.STEP], stepX, stepY)
         GLES30.glUniform1f(bloom[BloomField.THRESHOLD], threshold)
-        GLES30.glUniform1f(bloom[BloomField.SIGMA], sigma)
         GLES30.glUniform1f(bloom[BloomField.BOTTOM_SHADE], bottomShade)
         bindTexture(0, source.texture)
         if (near != null) bindTexture(1, near.texture)
@@ -240,17 +244,23 @@ internal class KailashRenderer private constructor(
         SkyContext.drawFullScreen()
     }
 
-    private fun blurGlow(texture: SkyTarget, scratch: SkyTarget, sigma: Float) {
+    private fun blurGlow(texture: SkyTarget, scratch: SkyTarget, kernel: FloatArray) {
+        GLES30.glUseProgram(blur.program)
+        GLES30.glUniform2fv(blurTaps, kernel.size / 2, kernel, 0)
         scratch.begin()
-        run(blur, scratch.texelX, scratch.texelY, texture.texelX, 0f, texture, sigma = sigma)
+        run(blur, scratch.texelX, scratch.texelY, texture.texelX, 0f, texture)
         texture.begin()
-        run(blur, texture.texelX, texture.texelY, 0f, scratch.texelY, scratch, sigma = sigma)
+        run(blur, texture.texelX, texture.texelY, 0f, scratch.texelY, scratch)
     }
 
     /** The picture itself (kailashFragment), its KailashU set field by field, as iOS's encode sets it. */
     private fun encode(clock: Double, w: Double, h: Double, light: KailashLight, atlas: StormAtlas?, reveal: Reveal?) {
         val s = h / size.second
         val storm = light.storm
+        val clip = atlas?.storm
+        val atlasTime = storm?.atlasTime ?: 0.0
+        val beat = atlasTime - (clip?.leadIn ?: 0.0)
+        val wind = if (storm == null) ShivaWind.calm else ShivaWind.at(beat, storm.phraseIndex)
         val u = pipeline
         u[Field.W] = w
         u[Field.H] = h
@@ -267,19 +277,28 @@ internal class KailashRenderer private constructor(
         u[Field.SKY_VISIBILITY] = reveal?.sky ?: 1f
         u[Field.STAR_VISIBILITY] = reveal?.stars ?: 1f
         u[Field.STORM_TIME] = storm?.time ?: 0.0
-        u[Field.STORM_ATLAS_TIME] = storm?.atlasTime ?: 0.0
-        u[Field.STORM_PHRASE_INDEX] = (storm?.phraseIndex ?: 0).toDouble()
+        u[Field.STORM_BEAT] = beat
         u[Field.STORM_AMOUNT] = storm?.amount ?: 0.0
+        u[Field.WIND_PUSH] = wind.push
+        u[Field.WIND_SWEPT] = wind.swept
         u[Field.GUST_AGE] = light.gust
         u[Field.GUST_REACH] = if (light.gust >= 0) ShivaGusts.reach(age = light.gust) else -1.0
-        // no atlas: no frames, so the shader plays no baked storm
-        u[Field.STORM_FRAMES] = (atlas?.storm?.frames ?: 0).toDouble()
-        u[Field.STORM_FPS] = atlas?.storm?.fps ?: 1.0
-        u[Field.STORM_COLUMNS] = (atlas?.storm?.columns ?: 1).toDouble()
-        u[Field.STORM_ROWS] = (atlas?.storm?.rows ?: 1).toDouble()
-        u[Field.STORM_LEAD_IN] = atlas?.storm?.leadIn ?: 0.0
-        u[Field.STORM_LENGTH] = atlas?.storm?.length ?: 0.0
+        val columns = clip?.columns ?: 1
+        val last = (clip?.frames ?: 1) - 1
+        val frame = (atlasTime * (clip?.fps ?: 1.0)).coerceIn(0.0, last.toDouble())
+        val first = frame.toInt()
+        val next = minOf(first + 1, last)
+        u[Field.STORM_COLUMNS] = columns.toDouble()
+        u[Field.STORM_ROWS] = (clip?.rows ?: 1).toDouble()
         u[Field.STORM_CHROMA] = if (atlas?.chroma == null) 0.0 else 1.0
+        u[Field.STORM_BLEND] = if (clip == null) 0.0 else {
+            smoothstep(0.0, 3.15, atlasTime) * (1 - smoothstep(clip.length - 0.72, clip.length - 0.04, atlasTime))
+        }
+        u[Field.STORM_TILE_AX] = (first % columns).toDouble()
+        u[Field.STORM_TILE_AY] = (first / columns).toDouble()
+        u[Field.STORM_TILE_BX] = (next % columns).toDouble()
+        u[Field.STORM_TILE_BY] = (next / columns).toDouble()
+        u[Field.STORM_FRAME_MIX] = frame - first
         GLES30.glUseProgram(u.program)
         u.upload()
         for (i in textures.indices) bindTexture(i, textures[i])
@@ -299,6 +318,24 @@ internal class KailashRenderer private constructor(
 
     companion object {
         private const val TAG = SKY_LOG
+
+        private val nearKernel = gaussianKernel(sigma = 3.0)
+        private val farKernel = gaussianKernel(sigma = 4.0)
+
+        /** Collapse the 25 taps into a center tap and six linearly filtered pairs on each side. */
+        private fun gaussianKernel(sigma: Double): FloatArray {
+            val weights = DoubleArray(13) { i -> exp(-i.toDouble() * i / (2 * sigma * sigma)) }
+            val total = 2 * weights.sum() - weights[0]
+            val pairs = FloatArray(14)
+            pairs[1] = (weights[0] / total).toFloat()
+            for (pair in 1..6) {
+                val first = pair * 2 - 1
+                val combined = weights[first] + weights[first + 1]
+                pairs[pair * 2] = (first + weights[first + 1] / combined).toFloat()
+                pairs[pair * 2 + 1] = (combined / total).toFloat()
+            }
+            return pairs
+        }
 
         /** A target's one attachment, its colour: what each pass drops before drawing. */
 

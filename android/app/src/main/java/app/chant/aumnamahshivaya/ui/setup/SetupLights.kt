@@ -66,8 +66,7 @@ private val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
  * beneath, finer and quieter. Before a drop of light falls, light gathers in it: running in from both ends of the name
  * to its middle (`gather`, 0 … 1), then passing down through the Devanagari (`pour`, 0 … 1 … 0) to where the drop forms
  * beneath. Both are read as it is drawn, so the light can change on each frame without the name being composed again.
- * `spread` drifts its letters apart (sp of extra tracking), as it dissolves or gathers when the chant changes. It takes
- * its own chant's tones (both names are drawn while one gives way to the other). The glints' halo blurs on Android 12
+ * It takes its own chant's tones (both names are drawn while one gives way to the other). The glints' halo blurs on Android 12
  * and later; before, only the glints show.
  */
 @Composable
@@ -76,13 +75,12 @@ internal fun MantraTitle(
     modifier: Modifier = Modifier,
     gather: () -> Double = { 0.0 },
     pour: () -> Double = { 0.0 },
-    spread: Double = 0.0,
 ) {
     val tone = InkPalette.of(chant)
     val density = LocalDensity.current
     val name = Style.mantraName
     val glow = with(density) { 10.dp.toPx() }
-    val title = Ink.style(name).copy(letterSpacing = (name.tracking + spread).sp, textAlign = TextAlign.Center)
+    val title = Ink.style(name).copy(textAlign = TextAlign.Center)
     // the name and the Devanagari as laid out, drawn again with the light of each frame
     val nameText = remember { LaidOutText() }
     val devanagariText = remember { LaidOutText() }
@@ -125,7 +123,6 @@ internal fun MantraTitle(
                     )
                 },
             Ink.style(devanagari).copy(
-                letterSpacing = (devanagari.tracking + spread * 0.6).sp,
                 textAlign = TextAlign.Center,
                 color = tone.accent(Emphasis.mantraDevanagari),
             ),

@@ -54,6 +54,7 @@ import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
+import app.chant.aumnamahshivaya.graphics.SkyView
 import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.playback.PlaybackFailure
 import app.chant.aumnamahshivaya.session.ChantControls
@@ -183,12 +184,14 @@ internal fun SessionScreen(
             ),
     ) {
         Sky(run, playback, mode, picture, controls)
-        if (run.chant == Chant.SHIVA_SHIVA) {
-            ShivaLyrics(run.timeline, playback) {
-                val now = controls.elapsed
-                val display = controls.display(at = now)
-                ShivaLyrics.Sample(now, display.dim, animated = display.mode == Mode.VISUALS)
-            }
+        val lyricSample = {
+            val now = controls.elapsed
+            val display = controls.display(at = now)
+            LyricSample(now, display.dim, animated = display.mode == Mode.VISUALS)
+        }
+        when (run.chant) {
+            Chant.AUM_NAMAH_SHIVAYA -> AumLyrics(run.timeline, playback, lyricSample)
+            Chant.SHIVA_SHIVA -> ShivaLyrics(run.timeline, playback, lyricSample)
         }
 
         // paused: the painting holds still where it was, a little dimmed
@@ -238,7 +241,15 @@ private fun Overlay(
             contentAlignment = Alignment.BottomCenter,
         ) {
             when (shown) {
-                Playback.PAUSED -> Paused(run, elapsed, (phase as? Phase.Paused)?.failure, controls, showControls, mode)
+                Playback.PAUSED -> {
+                    InkText(
+                        "PAUSED", Style.paused, ink.accent(Tokens.Emphasis.Accent.secondary),
+                        Modifier.position {
+                            with(density) { Offset(width.toPx() / 2, Stage.y(0.16, height).toPx()) }
+                        },
+                    )
+                    Paused(run, elapsed, (phase as? Phase.Paused)?.failure, controls, showControls, mode)
+                }
                 Playback.PLAYING -> Playing(run, elapsed, mode, controls, controlsShown, showControls, hideControls, tap)
             }
         }
@@ -361,14 +372,12 @@ private fun Paused(
 ) {
     val ink = LocalInk.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        InkText("PAUSED", Style.paused, ink.accent(Tokens.Emphasis.Accent.secondary))
         RoundButton(
             ChantIcon.Symbol.PLAY, Metrics.playSize,
             onClick = {
                 controls.resume(run.id)
                 showControls()
             },
-            Modifier.padding(top = Metrics.playTop.dp),
         )
         Count(run, elapsed, mode, Modifier.padding(top = Metrics.countTop.dp))
         TimeLeft(run, elapsed)
@@ -413,11 +422,11 @@ private fun Sky(run: ChantSession.Run, playback: Playback, mode: Mode, picture: 
         Chant.AUM_NAMAH_SHIVAYA -> {
             val timings = AumTuning.current(LocalContext.current.assets)?.timings ?: return
             // Give the full painting a 33 ms frame budget, keeping the chant's clock independent of drawing.
-            KindleSky(playback, maxFramesPerSecond = 30) {
+            KindleSky(playback, resolution = SkyView.Resolution.ARTWORK_1080, maxFramesPerSecond = 30) {
                 val t = controls.elapsed
                 val display = controls.display(at = t)
                 if (display.mode != Mode.VISUALS && display.stillness >= 1.0) {
-                    return@KindleSky KindleLight.held(timings, run.timeline, t, display.dim)
+                    return@KindleSky KindleLight.held(timings, run.timeline, t, display.dim).copy(words = KindleLight.noWords)
                 }
                 // the opening picture only once fully still: waking, it follows the chant
                 val picture = if (display.picture == SessionDisplay.Picture.CHANT || display.stillness < 1) {
@@ -426,7 +435,8 @@ private fun Sky(run: ChantSession.Run, playback: Playback, mode: Mode, picture: 
                     KindleLight.Picture.OPENING
                 }
                 val level = if (picture == KindleLight.Picture.CHANT && display.stillness < 1) controls.sampleLevel() else 0.0
-                KindleLight(timings, run.timeline, t, level, quiet = display.stillness, dim = display.dim, picture = picture)
+                KindleLight(timings, run.timeline, t, level, quiet = display.stillness, dim = display.dim, picture = picture,
+                    showWords = false)
             }
         }
         Chant.SHIVA_SHIVA -> {
@@ -439,8 +449,10 @@ private fun Sky(run: ChantSession.Run, playback: Playback, mode: Mode, picture: 
             val opening = picture == SessionDisplay.Picture.OPENING
             ShivaBackdrop(
                 { veil.value },
+                framesPerSecond = if (mode == Mode.VISUALS) 60 else 30,
                 storm = if (opening) ShivaBackdrop.Storm.PAINTED else ShivaBackdrop.Storm.BAKED,
                 playback = if (opening) Playback.PAUSED else Playback.PLAYING,
+                resolution = SkyView.Resolution.ARTWORK_1080,
             ) {
                 val t = controls.elapsed
                 val display = controls.display(at = t)

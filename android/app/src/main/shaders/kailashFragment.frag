@@ -37,43 +37,37 @@ void main() {
     }
 
     // The first updraft reaches the shoulders. The second reveals the figure, which clears as the snow falls.
-    float t = u.stormAtlasTime - u.stormLeadIn;
+    float t = u.stormBeat;
     float height = SUMMIT.y - c.y;
     float snowAmount = u.stormAmount * u.skyVisibility;
-    // in over its first seconds, and out over the clip's last 0.7 s
-    float atlasBlend = smoothstep(0.0, 3.15, u.stormAtlasTime)
-        * (1.0 - smoothstep(u.stormLength - 0.72, u.stormLength - 0.04, u.stormAtlasTime));
-    bool playPass = snowAmount > 0.0 && atlasBlend > 0.0 && u.stormFrames > 0.0;
-    vec3 stormLight = playPass ? blenderStorm(stormPass, stormChroma, u, c, u.stormAtlasTime) * atlasBlend : vec3(0.0);
+    float atlasBlend = u.stormBlend;
+    bool playPass = snowAmount > 0.0 && atlasBlend > 0.0;
+    vec3 stormLight = playPass ? blenderStorm(stormPass, stormChroma, u, c) * atlasBlend : vec3(0.0);
     float crossingLight = stormLight.b;
-    // TODO: [perf] stormWind (4 gusts × 2 smoothsteps and 2 windTravels), atlasBlend and snowBed depend on uniforms
-    // alone, yet every one of the ~2.6 M pixels works them out again each frame, on the start screen too (shiva 0).
-    // Work them out once a frame in KailashRenderer.encode (a port of stormWind beside ShivaGusts.reach) and pass
-    // u.windPush, u.windSwept and u.atlasBlend; the image is the same to float rounding. Do it in Kailash.metal and
-    // KailashRenderer.swift as well, so the two stay function for function.
-    SnowWind wind = stormWind(t, u.stormPhraseIndex);
+    SnowWind wind = SnowWind(u.windPush, u.windSwept);
     // Live flakes follow the recording clock and stay visible when the baked gust loops.
-    float snowBed = mix(0.75, 1.0, saturate(wind.push));
     // (GLSL takes no structs in a ?:)
     AirborneSnow airborne = AirborneSnow(0.0, 0.0);
-    if (snowAmount > 0.0) airborne = backgroundSnow(c, u.stormTime, wind, crossingLight);
-    float pockets = smoothstep(0.25, 0.69, airborne.pockets);
-    float delay = mix(0.45, -0.32, pockets);
-    float lowGust = smoothstep(0.32, 2.26, t - delay - max(0.0, height - 70.0) / 435.0)
-        * (1.0 - 0.79 * smoothstep(2.48, 4.61, t));
-    float highGust = smoothstep(4.65, 6.20, t - delay - max(0.0, height - 95.0) / 705.0);
-    float shoulders = 1.0 - smoothstep(180.0, 302.0, height);
-    float caughtSnow = smoothstep(0.008, 0.067, crossingLight);
-    // The upper outline clears first, with patches of lit snow carrying the lower silhouette a little longer.
-    float fallDelay = clamp((142.0 - height) / 480.0, -0.41, 0.37) + 0.34 * (pockets - 0.5) + 0.22 * caughtSnow;
-    float fullReveal = highGust * (1.0 - smoothstep(7.65, 10.90, t - fallDelay));
-    float firstReveal = lowGust * (1.0 - highGust);
-    float accumulation = max(firstReveal * shoulders * 0.67, fullReveal) * u.stormAmount;
-    float skyLight = max(firstReveal * 0.45, fullReveal) * u.stormAmount;
-    float remembered = mix(SHIVA_REST, SHIVA_KEPT, u.aware);
-    float rest = mix(SHIVA_REST, remembered, 1.0 - u.stormAmount + accumulation);
-    float there = mix(rest, 1.0, accumulation * mix(mix(0.46, 0.57, highGust), 1.0,
-                                                    max(pockets, 0.58 * caughtSnow))) * u.shiva;
+    if (snowAmount > 0.0) {
+        airborne = backgroundSnow(c, u.stormTime, wind, crossingLight);
+    }
+    float snowBed = mix(0.75, 1.0, saturate(wind.push));
+    float pockets = 0.0, highGust = 0.0, caughtSnow = 0.0, accumulation = 0.0, skyLight = 0.0;
+    if (u.stormAmount > 0.0) {
+        pockets = smoothstep(0.25, 0.69, airborne.pockets);
+        float delay = mix(0.45, -0.32, pockets);
+        float lowGust = smoothstep(0.32, 2.26, t - delay - max(0.0, height - 70.0) / 435.0)
+            * (1.0 - 0.79 * smoothstep(2.48, 4.61, t));
+        highGust = smoothstep(4.65, 6.20, t - delay - max(0.0, height - 95.0) / 705.0);
+        float shoulders = 1.0 - smoothstep(180.0, 302.0, height);
+        caughtSnow = smoothstep(0.008, 0.067, crossingLight);
+        // The upper outline clears first, with patches of lit snow carrying the lower silhouette a little longer.
+        float fallDelay = clamp((142.0 - height) / 480.0, -0.41, 0.37) + 0.34 * (pockets - 0.5) + 0.22 * caughtSnow;
+        float fullReveal = highGust * (1.0 - smoothstep(7.65, 10.90, t - fallDelay));
+        float firstReveal = lowGust * (1.0 - highGust);
+        accumulation = max(firstReveal * shoulders * 0.67, fullReveal) * u.stormAmount;
+        skyLight = max(firstReveal * 0.45, fullReveal) * u.stormAmount;
+    }
     const vec3 flakeColor = vec3(0.42, 0.59, 0.81);
     vec3 col = texture(sky, uv).rgb * (1.0 + skyLight * vec3(0.15, 0.26, 0.42)) * u.skyVisibility;
 
@@ -90,7 +84,11 @@ void main() {
 
     // ---- Shiva, as much as he is there now, through the user's frames: not there (0), faint (1), clearer (2), full (3);
     // each what he does to the sky (rgb his light, alpha how much of it he hides), so mixing two mixes the paintings
-    {
+    if (u.shiva > 0.0) {
+        float remembered = mix(SHIVA_REST, SHIVA_KEPT, u.aware);
+        float rest = mix(SHIVA_REST, remembered, 1.0 - u.stormAmount + accumulation);
+        float there = mix(rest, 1.0, accumulation * mix(mix(0.46, 0.57, highGust), 1.0,
+                                                        max(pockets, 0.58 * caughtSnow))) * u.shiva;
         float stage = 3.0 * there;
         vec4 faint = texture(shiva, uv), clearer = texture(shiva2, uv), full = texture(shiva3, uv);
         vec4 sv = stage < 1.0 ? faint * stage : (stage < 2.0 ? mix(faint, clearer, stage - 1.0) : mix(clearer, full, stage - 2.0));
@@ -120,6 +118,8 @@ void main() {
             float eye = eyeDistance < 100.0 && eyeGather > 0.0 ? starPoint(eyeDistance, 0.84) * eyeGather : 0.0;
             col += vec3(0.66, 0.80, 1.0) * (0.37 * rimStars + 0.24 * eye) * exposure;
         }
+    } else {
+        col += starlight;
     }
 
     vec3 snowLight = stormLight * (0.95 * snowAmount);

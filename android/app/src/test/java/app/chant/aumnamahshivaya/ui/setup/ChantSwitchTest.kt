@@ -5,6 +5,7 @@ import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.graphics.KailashChoreography
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.ShivaGusts
+import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.playback.PlaybackClock
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences
@@ -61,6 +62,8 @@ class ChantSwitchTest {
         assertEquals(ChantChange.Effect.CROWN, change.effect)
         assertEquals(cue.dropAt!! + timings.restingDropTime, change.crownRevealAt!!, 1e-9)
         assertTrue(change.isActive)
+        assertEquals(Playback.PLAYING, change.picturePlayback(Chant.AUM_NAMAH_SHIVAYA))
+        assertEquals(Playback.PAUSED, change.picturePlayback(Chant.SHIVA_SHIVA))
         assertTrue("Begin waits for the drop", change.beginBlocked)
         assertEquals("the drop is falling: the controls' light hasn't begun", 60.0, change.time(time.now), 0.0)
 
@@ -82,6 +85,12 @@ class ChantSwitchTest {
         assertEquals(time.now - cue.revealAt, change.time(time.now), 1e-9)
         assertEquals(time.now - cue.revealAt, change.titleTime(time.now), 1e-9)
         assertEquals("no gusts while the chant changes", -1.0, change.gustAge(time.now), 0.0)
+        assertEquals(Playback.PLAYING, change.picturePlayback(Chant.SHIVA_SHIVA))
+        assertEquals(Playback.PLAYING, change.picturePlayback(Chant.AUM_NAMAH_SHIVAYA))
+
+        time.advanceBy(0.9)
+        assertEquals(Playback.PAUSED, change.picturePlayback(Chant.AUM_NAMAH_SHIVAYA))
+        assertEquals(Playback.PLAYING, change.picturePlayback(Chant.SHIVA_SHIVA))
 
         time.advanceBy(cue.revealAt + ChantChange.Effect.CROWN.duration + 0.06 - time.now)
         assertTrue(change.handoff!!.phase is Handoff.Phase.Settled)
@@ -105,6 +114,8 @@ class ChantSwitchTest {
         val tappedAt = time.now
         assertEquals(Handoff.Phase.Gathering, change.handoff!!.phase)
         assertEquals(ChantChange.Effect.SNOW, change.effect)
+        assertEquals(Playback.PAUSED, change.picturePlayback(Chant.SHIVA_SHIVA))
+        assertEquals(Playback.PLAYING, change.picturePlayback(Chant.AUM_NAMAH_SHIVAYA))
         assertTrue("Begin waits while the snow gathers", change.beginBlocked)
         assertEquals("the title waits for the snow", 60.0, change.titleTime(time.now), 0.0)
         assertEquals("the rim comes up under the gust", tappedAt - 0.12, change.restingSince, 1e-9)

@@ -5,21 +5,16 @@ precision highp int;
 #include "Kindle.glsl"
 
 uniform KindleU u;
-uniform TextU text;
 uniform sampler2D map;
 uniform sampler2D marks;
-uniform sampler2D atlas;
 uniform sampler2D layer[5];
 uniform sampler2D rest;
 uniform highp sampler2D frameDetails;
 uniform bool useFrameDetails;
 uniform bool rimOnly;
-uniform bool capturePainting;
-uniform bool captureDisplay;
 uniform vec2 restingBand; // lit rows and halo, in image pixels
 
-layout(location = 0) out vec4 fragColor;
-layout(location = 1) out vec4 displayPainting;
+out vec4 fragColor;
 
 // The same animated halo is used between drops and when the stone is lit.
 vec3 paintedAura(vec2 p, vec2 still, vec2 uv, vec2 dir, float rH, float rim, float stone, vec3 weights) {
@@ -92,12 +87,7 @@ float paintingEdge(vec2 uv) {
 }
 
 vec4 paintOutput(vec3 painting, vec2 sp) {
-    float exposure = 1.0 - 0.92 * u.dim;
-    if (capturePainting) {
-        if (captureDisplay) displayPainting = vec4(displayColor(painting * exposure), 1.0);
-        return vec4(painting, 1.0);
-    }
-    return finishColor((rimOnly ? painting : mantra(painting, sp, text, atlas)) * exposure, sp);
+    return finishColor(painting * (1.0 - 0.92 * u.dim), sp);
 }
 
 bool inSplash(vec2 fromImpact, float after) {
@@ -117,15 +107,13 @@ void main() {
     vec2 p = (sp - vec2(u.ox, u.oy)) / u.s;                  // image px: the painting never zooms, the stone never moves
     if (rimOnly && (p.y < restingBand.x || p.y >= restingBand.y)) {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);
-        if (captureDisplay) displayPainting = fragColor;
         return;
     }
     // a soft fall into black toward the screen's corners (a little toward its edges): the painting has no edge, the
-    // phone's own black frame takes it on; never on the words
+    // phone's own black frame takes it on
     vec2 qv = (sp / vec2(u.w, u.h) - 0.5) * 2.0;
     float vignette = 1.0 - 0.9 * smoothstep(0.7, 1.45, length(qv * vec2(1.0, 0.92)));
-    // stillness, to spare power: in the darkness only the linga's golden rim, glowing softly on each "Aum", and the
-    // words; nothing else is worked out at all
+    // stillness, to spare power: in the darkness only the linga's golden rim, glowing softly on each "Aum", with the rest of the painting asleep
     vec3 rimStill = u.quiet > 0.001 ? sampleS(rest, p / vec2(u.iw, u.ih)).rgb * u.quietRim * vignette : vec3(0.0);
     if (u.quiet >= 0.999) {
         fragColor = paintOutput(rimStill, sp);

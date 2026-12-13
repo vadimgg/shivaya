@@ -1,6 +1,6 @@
 // The GLSL ES 3.00 port of ios/Chant/Graphics/Kindle.metal: this file holds what Kindle.metal declares outside its stage
 // functions (the uniforms' structs and the helpers), in its order and with its comments; each stage function is in its
-// own file, named after it (kindleVertex.vert, kindleFragment.frag, speckVertex.vert, speckFragment.frag), which
+// own file, named after it (kindleVertex.vert or kindleFragment.frag), which
 // includes this one. The loader (SkyContext.kt) resolves the `#include` lines textually. A change on one side should be
 // easy to find on the other: keep the names, the order and the comments as Metal's.
 //
@@ -28,7 +28,7 @@
 // first, slowing down slowly, into darkness again.
 // Everything lit is quietly alive, slow and slight: soft patches of light drift across the painting, the clouds drift,
 // light circles the disk, each layer glimmers at its own pace, the stars twinkle. Lighting is in linear light,
-// encoded here with dither. Over it all, the mantra's words; in stillness only the rim and the words.
+// encoded here with dither. In stillness the rim is the only part of the painting that needs drawing.
 
 // Must match KindleRenderer.kt's uniforms, field for field (each set by name: "u.w", …).
 struct KindleU {
@@ -141,82 +141,6 @@ vec4 finishColor(vec3 col, vec2 sp) {
     return ditherColor(displayColor(col), sp);
 }
 
-// ---- The mantra's words (MantraAtlas.kt): the word in Roman capitals over its Devanagari between fine lines.
-// Each gathers out of specks of light as it is sung and dissolves back into them, drifting up, as the next comes.
-
-// Must match KindleRenderer.kt's text uniforms, field for field (each set by name: "text.w", …).
-struct TextU {
-    vec4 word[3];               // per word: (formed 0…1, gone 0…1, its Devanagari line formed, that word's half width)
-    float w, h;                 // drawable px
-    float k;                    // drawable px per ref px (MantraAtlas: a 1206 px wide screen)
-    float ox, oy;               // drawable px of the slots' top left
-    float sw, sh;               // one slot, ref px
-    float split;                // ref px from a slot's top: below it, the Devanagari line
-    float base, cap;            // the word's baseline and capital height, ref px
-    float rise;                 // ref px a word rises into place, and drifts up as it goes
-    float clock, voice;
-};
-
-float lift(vec4 wd, float rise) {     // + is down: up into place, then on up as it goes
-    return rise * sq(1.0 - wd.x) - 1.4 * rise * pow(wd.y, 1.5);
-}
-
-struct LetterReveal {
-    float formed, arriving, leaving, spark;
-};
-
-LetterReveal revealLetters(vec2 c, vec4 word, float width, float split) {
-    bool sub = c.y > split;
-    float formed = sub ? word.z : word.x;
-    float off = abs(c.x - width / 2.0);
-
-    // Grains of light form and dissolve at different moments. The fine lines draw outward from the word.
-    float n = 0.12 + 0.88 * (0.75 * hash(floor(c / 2.0)) + 0.25 * noise(c / 40.0));
-    float arriving = smoothstep(n - 0.12, n, formed);
-    if (sub && off > word.w + 4.0) {
-        float reach = word.w + 4.0 + formed * (width / 2.0 - word.w);
-        arriving = 1.0 - smoothstep(reach - 60.0, reach, off);
-    }
-    float leaving = 1.0 - smoothstep(n - 0.12, n, word.y);
-    float spark = (formed < 0.999 ? exp(-sq((formed - n) / 0.04)) : 0.0)
-                + (word.y > 0.001 ? exp(-sq((word.y - n) / 0.04)) : 0.0);
-    return LetterReveal(formed, arriving, leaving, spark);
-}
-
-vec2 mantraSlot(vec2 sp, TextU t) { return (sp - vec2(t.ox, t.oy)) / t.k; }
-
-bool insideMantra(vec2 slot, TextU t) {
-    // All words rise within these limits. Pixels outside the lyric band need no per-word work.
-    return slot.x >= 0.0 && slot.x <= t.sw && slot.y >= -1.4 * t.rise && slot.y <= t.sh + t.rise;
-}
-
-vec3 mantra(vec3 col, vec2 sp, TextU t, sampler2D atlas) {
-    vec2 slot = mantraSlot(sp, t);
-    if (!insideMantra(slot, t)) return col;
-    for (int i = 0; i < 3; i++) {
-        vec4 wd = t.word[i];
-        if (wd.x < 0.001 || wd.y > 0.999) continue;
-        vec2 c = slot - vec2(0.0, lift(wd, t.rise));
-        if (c.y < 0.0 || c.y > t.sh) continue;
-        vec3 a = sampleS(atlas, vec2(c.x / t.sw, (c.y + float(i) * t.sh) / (3.0 * t.sh))).rgb;
-        if (all(equal(a, vec3(0.0)))) continue;
-        bool sub = c.y > t.split;
-        float formed = sub ? wd.z : wd.x;
-        float shown = smoothstep(0.0, 1.0, formed) * (1.0 - wd.y);
-        float glow = shown * (0.35 * a.g + 0.22 * a.b) * (0.8 + 0.6 * t.voice);
-        if (a.r > 0.0) {
-            LetterReveal letter = revealLetters(c, wd, t.sw, t.split);
-            float down = saturate((c.y - (t.base - t.cap)) / t.cap);
-            vec3 ink = sub ? vec3(1.0, 0.62, 0.26) : mix(vec3(1.0, 0.86, 0.62), vec3(0.92, 0.5, 0.2), down);
-            col = mix(col, ink, a.r * letter.arriving * letter.leaving) + ink * a.r * letter.spark * 1.2;
-        }
-        col += vec3(1.0, 0.45, 0.12) * glow;
-    }
-    return col;
-}
-
-// (shivaLyric, Shiva's letters and halo: a SwiftUI layer effect on iOS, ported with ShivaLyrics.)
-
 /// The drop's place down the beam (0…1) after `x` of its fall (0…1): it falls from rest, gathering speed like a
 /// weight. And its inverse: when it passed `f` of the way down.
 float dropAt(float x, float pull) { return pow(x, pull); }
@@ -273,4 +197,4 @@ vec2 front(float a, float progress, float lo, float hi) {
     return vec2(smoothstep(at, at + w, progress), exp(-sq((progress - at - 0.5 * w) / (0.45 * w))));
 }
 
-// (kindleFragment: kindleFragment.frag; the specks, speckVertex and speckFragment: speckVertex.vert, speckFragment.frag)
+// (kindleFragment: kindleFragment.frag)

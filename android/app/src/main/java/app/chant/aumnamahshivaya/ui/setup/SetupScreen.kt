@@ -115,6 +115,7 @@ import app.chant.aumnamahshivaya.ui.settings.SettingsScreen
 import app.chant.aumnamahshivaya.ui.settings.dissolve
 import app.chant.aumnamahshivaya.ui.settings.settingsAway
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private typealias Metrics = Tokens.Layout.Setup
@@ -234,7 +235,16 @@ internal fun SetupScreen(
             changeChant = ::changeChant,
         ).followDebugLaunch(launch, debugLaunchShown)
     }
-    // Load the incoming painting as soon as the chant switch starts.
+    // Prepare the other painting after the first screen has had a chance to draw.
+    LaunchedEffect(change) {
+        delay(1_000)
+        if (controls.phase.value !is ChantSession.Phase.Setup) return@LaunchedEffect
+        when (change.chant) {
+            Chant.AUM_NAMAH_SHIVAYA -> MeditationSky.prepare(context)
+            Chant.SHIVA_SHIVA -> KindleSky.prepare(context)
+        }
+    }
+    // The tap also requests it, in case the change starts before that warmup.
     val from = change.handoff?.from
     LaunchedEffect(from) {
         when (from) {
@@ -243,11 +253,14 @@ internal fun SetupScreen(
             null -> Unit
         }
     }
-    LaunchedEffect(chant) {
-        if (chant == Chant.SHIVA_SHIVA) change.prepareSnow()
+    LaunchedEffect(chant, change.isActive) {
+        // Prepare the reverse direction after the crown reveal, away from its first frame.
+        if (chant != Chant.SHIVA_SHIVA || change.isActive) return@LaunchedEffect
+        delay(250)
+        if (controls.phase.value is ChantSession.Phase.Setup) change.prepareSnow()
     }
     // Shiva's storm, held while its start screen shows so its session begins with it (StormAtlasStore)
-    rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off)
+    rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off && !change.isActive)
 
     // A line of the start screen giving way (SettingsMotion): 0 is Begin, nearest the button. The count's own line (1)
     // gives way to Settings only: the count panel takes its count over in place, and its words give way inside it.
@@ -390,7 +403,7 @@ private fun TitleAndPlan(
     val titleReach = with(LocalDensity.current) { TITLE_REACH.toPx() }
     val frame = frameTime(
         paused = change.handoff == null && light.state == StartScreenLight.State.IDLE,
-        minimumInterval = if (change.isActive) null else 1.0 / 30,
+        minimumInterval = 1.0 / 30,
     )
     val currentWave = rememberUpdatedState(wave)
     val lights = remember(change, light) { FrameLight(change, light, frame, currentWave) }
@@ -479,27 +492,30 @@ private fun Backdrop(
         val weather = if (change.isSnowing && chant == Chant.AUM_NAMAH_SHIVAYA) BlizzardWeather.Weather.SNOWING
         else BlizzardWeather.Weather.CLEAR
         Box(Modifier.fillMaxSize().blizzardReveal(change.blizzard, weather)) {
-            Picture(chant, change, aum, screen, origin, playback, dropTop)
+            val picturePlayback = if (playback == Playback.PLAYING) change.picturePlayback(chant) else playback
+            Picture(chant, change, aum, screen, origin, picturePlayback, dropTop)
         }
     }
 }
 
 /**
  * A chant's picture (iOS: SetupView's `picture`): Aum's resting rim and its drops (only the tapped one while it carries
- * the change), or Shiva's painting, its gusts coming now and then and, while the change opens it, the crown reveal (60
- * frames a second then, 30 otherwise). Each frame reads the start screen's clock as it is drawn.
+ * the change), or Shiva's painting and its crown reveal. Each frame reads the start screen's clock as it is drawn.
  */
 @Composable
 private fun Picture(
     chant: Chant, change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, playback: Playback, dropTop: () -> Double,
 ) {
     when (chant) {
-        Chant.AUM_NAMAH_SHIVAYA -> KindleSky(playback, resolution = SkyView.Resolution.ARTWORK) {
+        Chant.AUM_NAMAH_SHIVAYA -> KindleSky(
+            playback, resolution = SkyView.Resolution.ARTWORK_1080,
+            maxFramesPerSecond = if (change.isActive) 30 else 60,
+        ) {
             KindleLight.resting(
                 aum.timings, frameSeconds() - change.restingSince, dropTop = dropTop(), only = change.tappedDrop,
             )
         }
-        Chant.SHIVA_SHIVA -> ShivaBackdrop(framesPerSecond = if (change.crownRevealAt == null) 30 else 60, playback = playback) {
+        Chant.SHIVA_SHIVA -> ShivaBackdrop(playback = playback, resolution = SkyView.Resolution.ARTWORK_1080) {
             val now = frameSeconds()
             val reveal = change.crownRevealAt?.let {
                 ChantChange(since = now - it, size = screen, origin = origin, effect = ChantChange.Effect.CROWN).kailashReveal
@@ -579,9 +595,8 @@ private val SettingsMotion.Way.reversed: SettingsMotion.Way
 
 /**
  * The chant's name and its Devanagari (iOS: `title(change:gather:pour:)`): a tap changes chant. While it changes, the
- * old one breathes out and dissolves (its letters drifting apart into a blur) as the new one gathers in its place, on
- * each of the display's frames (`crossing`); before each drop, light gathers in it (`gather`, `pour`, read as it is
- * drawn). The blur needs Android 12 or later (RenderEffect); before, the names only fade.
+ * old one spreads and fades as the new one gathers in its place (`crossing`). Before each drop, light gathers in it
+ * (`gather`, `pour`), read as the title is drawn.
  */
 @Composable
 private fun Title(
@@ -593,7 +608,6 @@ private fun Title(
     modifier: Modifier,
     changeChant: () -> Unit,
 ) {
-    val (out, into) = crossing()
     Box(
         modifier
             .clickable(onClick = changeChant)
@@ -605,13 +619,24 @@ private fun Title(
             .padding(TITLE_REACH),
         contentAlignment = Alignment.Center,
     ) {
-        change.leaving?.let { gone ->
-            MantraTitle(gone, Modifier.dissolve({ out.toFloat() }, rise = 0f, spread = 0f, blur = 4.5f), spread = 3 * out)
+        // Lay out both names during the lead-in, before the picture and controls change at the reveal.
+        for (name in change.pictures) key(name) {
+            MantraTitle(
+                name,
+                Modifier.dissolve(
+                    amount = {
+                        when (name) {
+                            change.leaving -> crossing().out.toFloat()
+                            chant -> (1 - crossing().into).toFloat()
+                            else -> 1f
+                        }
+                    },
+                    rise = 0f, spread = 0.12f, blur = 0f,
+                ),
+                gather = { if (name == chant) gather() else 0.0 },
+                pour = { if (name == chant) pour() else 0.0 },
+            )
         }
-        MantraTitle(
-            chant, Modifier.dissolve({ (1 - into).toFloat() }, rise = 0f, spread = 0f, blur = 4.5f),
-            gather = gather, pour = pour, spread = 3 * (1 - into),
-        )
     }
 }
 

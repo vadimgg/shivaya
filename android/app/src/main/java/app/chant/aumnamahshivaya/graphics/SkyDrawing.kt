@@ -8,6 +8,7 @@ import android.opengl.EGLSurface
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import java.util.concurrent.atomic.AtomicReference
 import android.view.Choreographer
 import android.view.TextureView
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -100,7 +101,9 @@ internal class SkyView(
     enum class Opacity { OPAQUE, TRANSLUCENT }
 
     /** The sky's buffer can be smaller than its view when the view contains artwork alone. */
-    enum class Resolution(val scale: Float) { NATIVE(1f), ARTWORK(2f / 3f) }
+    enum class Resolution(val scale: Float, val maxHeight: Int = Int.MAX_VALUE) {
+        NATIVE(1f), ARTWORK(2f / 3f), ARTWORK_1080(2f / 3f, maxHeight = 1080),
+    }
 
     /** Whether the app is in front, as iOS's AppActivity follows it. */
     private enum class Activity { ACTIVE, INACTIVE }
@@ -113,6 +116,7 @@ internal class SkyView(
 
     /** Whether a frame is being drawn on the GL thread (then the display's frames are skipped). */
     private enum class Drawing { IDLE, BUSY }
+    private data class CompletedFrame(val generation: Int, val key: Any?, val result: Drawn)
 
     /** Whether a new surface's first frame is still owed: it holds nothing yet, so it is drawn even while paused. */
     private enum class FirstFrame { OWED, SHOWN }
@@ -141,6 +145,7 @@ internal class SkyView(
     private var activity = Activity.INACTIVE
     private var surface: Surface = Surface.None
     private var drawing = Drawing.IDLE
+    private val completedFrame = AtomicReference<CompletedFrame?>(null)
     private var firstFrame = FirstFrame.OWED
     private var frames = FrameSkip<Any>()
     private val failures = FailedFrames()
@@ -208,6 +213,7 @@ internal class SkyView(
     }
 
     override fun doFrame(frameTimeNanos: Long) {
+        finishDrawing()
         callback = Callback.NONE
         val ready = surface as? Surface.Ready ?: return
         if (activity != Activity.ACTIVE || (playback == Playback.PAUSED && firstFrame == FirstFrame.SHOWN)) return
@@ -230,19 +236,24 @@ internal class SkyView(
             } else {
                 SkyContext.present(target, ready.width, ready.height) { next.draw(ready.width, ready.height) }
             }
-            main.post {
-                drawing = Drawing.IDLE
-                if (sent != generation) return@post
-                if (drawn != Drawn.DRAWN) return@post failed(drawn)
-                failures.after(drawn)
-                frames.drew(next.key)                    // only what was actually shown stands for the screen
-                if (debuggable && ++shownFrames % 120 == 0L) Log.d(SKY_LOG, "frames shown: $shownFrames")
-                if (firstFrame == FirstFrame.OWED) {
-                    firstFrame = FirstFrame.SHOWN
-                    shownFirstFrames.value += 1
-                    apply()
-                }
-            }
+            completedFrame.set(CompletedFrame(sent, next.key, drawn))
+            main.post(::finishDrawing)
+        }
+    }
+
+    /** Either the acknowledgement or the next display callback can consume the finished frame. */
+    private fun finishDrawing() {
+        val completed = completedFrame.getAndSet(null) ?: return
+        drawing = Drawing.IDLE
+        if (completed.generation != generation) return
+        if (completed.result != Drawn.DRAWN) return failed(completed.result)
+        failures.after(completed.result)
+        frames.drew(completed.key)
+        if (debuggable && ++shownFrames % 120 == 0L) Log.d(SKY_LOG, "frames shown: $shownFrames")
+        if (firstFrame == FirstFrame.OWED) {
+            firstFrame = FirstFrame.SHOWN
+            shownFirstFrames.value += 1
+            apply()
         }
     }
 
@@ -269,10 +280,13 @@ internal class SkyView(
         followSize(size)
     }
 
-    private fun bufferSize(width: Int, height: Int) = Surface.Ready(
-        (width * resolution.scale).roundToInt().coerceAtLeast(1),
-        (height * resolution.scale).roundToInt().coerceAtLeast(1),
-    )
+    private fun bufferSize(width: Int, height: Int): Surface.Ready {
+        val scale = minOf(resolution.scale, resolution.maxHeight.toFloat() / height.coerceAtLeast(1))
+        return Surface.Ready(
+            (width * scale).roundToInt().coerceAtLeast(1),
+            (height * scale).roundToInt().coerceAtLeast(1),
+        )
+    }
 
     private fun recreateSurface(texture: SurfaceTexture, size: Surface.Ready) {
         SkyContext.run {
