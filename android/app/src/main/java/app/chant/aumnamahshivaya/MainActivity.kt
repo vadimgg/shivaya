@@ -21,8 +21,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.media3.common.util.UnstableApi
-import app.chant.aumnamahshivaya.chant.Chant
-import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.theme.DesignScale
 
 /**
@@ -57,22 +55,13 @@ class MainActivity : ComponentActivity() {
      */
     private var screensLaunch: DebugLaunch? by mutableStateOf(null)
 
-    /**
-     * When the splash, gliding its rim onto Aum's start screen's, will have gone (Opening; frameSeconds), until the start
-     * screen has taken it: Compose state, so a start screen composed after the handoff still reads it, and taken once, so
-     * a later one (after a session) doesn't.
-     */
-    private var opening: Double? by mutableStateOf(null)
+    /** The window's intro, kept across its recreations (Opening, Intro). */
+    private val opening: OpeningModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        Opening.install(
-            this, savedInstanceState,
-            showsAumAtRest = {
-                val setup = binding.binder?.phase?.value as? ChantSession.Phase.Setup
-                setup?.plan?.chant == Chant.AUM_NAMAH_SHIVAYA
-            },
-            handOver = { opening = it },
-        )
+        // a window opened afresh plays the intro; one made again keeps the intro it was playing, if any
+        val intro = opening.intro ?: if (savedInstanceState == null) opening.open() else null
+        Opening.install(this, savedInstanceState, intro)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         hideSystemBars()
@@ -80,11 +69,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             // laid out on the iPhone's width, scaled to the window (DesignScale)
             DesignScale {
-                RootScreen(binding.binder, opening, openingTaken = { opening = null }, screensLaunch) {
+                RootScreen(binding.binder, intro, screensLaunch) {
                     screensLaunch = screensLaunch?.followedByStartScreen()
                 }
             }
         }
+    }
+
+    // Leaving the app in the middle of the intro ends it, so coming back shows the screen as it stands (a window made
+    // again for a configuration change carries on with it).
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) opening.intro?.skip()
     }
 
     // A launch can reach the running activity (`am start -f 0x20000000`: single top, without -S)

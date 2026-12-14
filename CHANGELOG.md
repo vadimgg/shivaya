@@ -5,6 +5,7 @@
 - On Android portrait screens, the Shiva Shiva to Aum Namah Shivaya switch plays the snow and backdrop reveal as one 30 fps clip on its own surface. Wider screens keep the live backdrop transition.
 - The chant titles and count controls are laid out ahead of the switch, and Kailash’s session storm textures load after the transition settles.
 - `make blizzard-baked` rebuilds the composited snow clip from the existing artwork and alpha movie.
+- Android opens with an intro: the splash's golden rim comes alive in the app's own window, breathes if the start screen is still loading, then glides onto the start screen's rim as the title, count, Begin and Settings come in one after another. A quick start plays it in about two seconds; reopening a running app glides at once, and "Remove animations" crossfades.
 
 ## [0.1.0-beta.5] — 2026-12-14
 

@@ -42,7 +42,7 @@ internal class ChantPreferences(
 
     /**
      * The chant the start screen shows, kept only while the app runs: every launch opens on Aum Namah Shivaya, whose
-     * rim the splash glides onto (Opening).
+     * rim the intro's picture glides onto (Intro).
      */
     var chant: Chant = Chant.AUM_NAMAH_SHIVAYA
 
