@@ -109,7 +109,6 @@ internal fun SessionScreen(
     controls: ChantControls,
     debugLaunch: DebugLaunch?,
 ) {
-    val ink = LocalInk.current
     val playback = phase.playback
     var shownControls by remember { mutableStateOf<Controls>(Controls.Hidden) }
     val controlsShown = shownControls != Controls.Hidden

@@ -159,9 +159,6 @@ internal class Intro(
     /** Seconds on the intro's timeline at `at` (frameSeconds), from when it began (0 before). */
     fun time(at: Double = now): Double = startedAt?.let { (at - it) / secondsPerTime } ?: 0.0
 
-    /** Seconds since the intro left at `at` (frameSeconds), on its timeline; negative before, null until decided. */
-    fun sinceLeaving(at: Double = now): Double? = leaving?.let { time(at) - it.at }
-
     /** The start screen's sky stays still until the intro has decided to leave (its frames are wasted unseen). */
     val holdsSky: Boolean get() = !isDone && leaving == null
 

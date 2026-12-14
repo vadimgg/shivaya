@@ -17,6 +17,8 @@ internal data class AumTuning(
     val canvas: List<Double>,
     val heart: List<Double>,
     val base: List<Double>,
+    /** The painting's height, in screen heights. */
+    val fill: Double,
     /** Where the drop lands on the painting (image px): the beam's foot in the shader and the start screen's reveal. */
     val dropImpact: List<Double>,
     /** The square of the start screen's rim that the splash shows (Opening; Android only: iOS has no splash picture). */
@@ -57,6 +59,8 @@ internal data class AumTuning(
         val settling: Double,
         /** The collapse gathers its full pace in this long (s): quick, yet no jolt as it turns. */
         val turning: Double,
+        /** How long the quiet screens' rim takes to come out of darkness (s): fully risen, as the first resting drop sets off. */
+        val restingRise: Double,
     )
 
     companion object {
@@ -83,6 +87,7 @@ internal data class AumTuning(
                 canvas = file.getJSONArray("canvas").doubles(),
                 heart = file.getJSONArray("heart").doubles(),
                 base = file.getJSONArray("base").doubles(),
+                fill = file.getDouble("fill"),
                 dropImpact = file.getJSONArray("dropImpact").doubles(),
                 splashRim = file.getJSONObject("splashRim").let {
                     Square(center = it.getJSONArray("center").doubles(), side = it.getDouble("side"))
@@ -100,6 +105,7 @@ internal data class AumTuning(
                     slowing = t.getDouble("slowing"),
                     settling = t.getDouble("settling"),
                     turning = t.getDouble("turning"),
+                    restingRise = t.getDouble("restingRise"),
                 ),
             )
             return tuning.takeIf {

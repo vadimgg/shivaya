@@ -127,7 +127,7 @@ internal class ChantRecording(
     /** Elapsed session time, in seconds, the loop's repeats included (or where a debug freeze holds it). */
     fun clock(): PlaybackClock {
         frozenAt?.let { return PlaybackClock(it, System.nanoTime(), false) }
-        val elapsed = completedLoops * run.timeline.duration + player.currentPosition / 1_000.0
+        val elapsed = elapsed(completedLoops, run.timeline.duration, player.currentPosition)
         return PlaybackClock(elapsed, System.nanoTime(), player.isPlaying)
     }
 
@@ -223,9 +223,6 @@ internal class ChantRecording(
         finish(End.Failed)
     }
 
-    // TODO: [tests] Its end at limit.endTime (reported as End.Played(endTime), which ChantSession reads as complete)
-    //  and the loop count behind the clock are untested: they need a Player to drive (e.g. a SimpleBasePlayer fake);
-    //  the fades are tested (RecordingFadesTest).
     /** Fades the chant in at the start and out after its last recitation (or on Stop), and ends at the session's end. */
     private fun updatePosition() {
         handler.removeCallbacks(tick)
@@ -243,7 +240,7 @@ internal class ChantRecording(
                 setVolume(fadingAway(stop.volume.toDouble(), fraction))
             }
             clock.isAdvancing -> {
-                if (limit != null && clock.elapsed >= limit.endTime) {
+                if (limit != null && reachedEnd(clock.elapsed, limit.endTime)) {
                     finish(End.Played(limit.endTime))
                     return
                 }
@@ -289,6 +286,19 @@ internal class ChantRecording(
             val fadeOut = limit?.let { (it.endTime - elapsed) / (it.endTime - it.fadeAt) } ?: 1.0
             return minOf(fadeIn, fadeOut).coerceIn(0.0, 1.0)
         }
+
+        /**
+         * Whether `elapsed` seconds into the session is at its end (`endTime`, the limit's), which ChantSession reads as
+         * complete; never, with no end (a loop).
+         */
+        internal fun reachedEnd(elapsed: Double, endTime: Double?): Boolean = endTime != null && elapsed >= endTime
+
+        /**
+         * Seconds into the session, its repeats included: `completedLoops` whole loops of `loopDuration` seconds, and the
+         * player's position (milliseconds) into the one it is in.
+         */
+        internal fun elapsed(completedLoops: Long, loopDuration: Double, positionMillis: Long): Double =
+            completedLoops * loopDuration + positionMillis / 1_000.0
 
         /** A Stop's fade, `fraction` of the way through [STOP_FADE]: falling linearly from the volume it stood at. */
         internal fun fadingAway(from: Double, fraction: Double): Double = from * (1 - fraction).coerceIn(0.0, 1.0)

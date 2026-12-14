@@ -232,8 +232,6 @@ internal fun rememberStormAtlas(hold: Boolean): KailashRenderer.StormAtlas? {
  * the GL thread kept from the skies for long. If it can't be loaded (a missing or malformed PNG, no memory for it, no
  * GL), the log says why and the session draws without the baked storm.
  */
-// TODO: [perf] Try packing the atlas as ASTC: it would take a quarter of the memory or less, but changes how the snow's
-//  fine flakes look, so judge it against the current bake on a phone before switching.
 internal object StormAtlasStore {
     private val store = SharedLoad(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),

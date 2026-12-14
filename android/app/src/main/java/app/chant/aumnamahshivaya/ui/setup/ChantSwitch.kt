@@ -176,13 +176,7 @@ internal class ChantSwitch(
      * screen's (Intro): the rim is then fully risen, and its drops follow from there, as after its own rise.
      */
     fun openedAt(at: Double) {
-        // TODO: [numbers] Reading the rise from KindleLight here is the right direction (ui.setup → graphics), but the
-        //  number itself is an Android-only constant: KindleLight.RESTING_RISE (3.5) and the literal 3.5 of the first
-        //  resting drop's set-off in KindleLight.restingDrops are one number ("fully risen as the first drop sets off"),
-        //  and iOS writes it as two literals (KindleLight.swift's `smoothstep(0, 3.5, since)` and `setOff = 3.5`). Add
-        //  `restingRise` to aum.json's timings (AumTuning.Timings on both), read here as `timings.restingRise` (this
-        //  class already holds `timings`) and by both KindleLights, and drop RESTING_RISE.
-        restingSince = at - KindleLight.RESTING_RISE
+        restingSince = at - timings.restingRise
         gustsFrom = restingSince
     }
 

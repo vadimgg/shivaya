@@ -16,11 +16,6 @@ import kotlin.math.max
  * change, on a screen of `size` (any unit: only its proportions count) from `origin` (fractions of the screen).
  */
 internal data class ChantChange(val since: Double, val size: Size, val origin: Offset, val effect: Effect) {
-    // TODO: [tokens] The change's choreography is inline, here as in iOS's ChantChange.swift: the effects' durations,
-    //  title paces and the snow's title delay (0.43), the feather (0.28), the sky's and stars' ranges, the snow's
-    //  arrivals (0.46 + 0.12), snowBackdropReveal's 1.48…1.86, and ChantSwitch's titleGatheredAt, glowDuration and its
-    //  0.12/0.13/0.05 s leads. Move them into aum.json (a `change` block read by AumTuning and iOS's), as the resting
-    //  drops' timings already are, so both apps read one set.
     /** How the change sets off: Shiva's picture opening from the crown, or the snow crossing Kailash. */
     enum class Effect(val duration: Double, val titlePace: Double) {
         CROWN(duration = 3.8, titlePace = 1.0),

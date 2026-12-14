@@ -234,7 +234,7 @@ internal fun BeginButton(lit: () -> Lit, enabled: Boolean, onClick: () -> Unit, 
     fun look(run: BeginRun, strength: Double): CapsuleButtonStyle {
         val tint = if (enabled) Tokens.Emphasis.Accent.strong + 0.1 * run.warm else Tokens.Emphasis.faint
         return CapsuleButtonStyle(
-            Tokens.Typography.button, Tokens.Layout.Setup.beginVertical, Tokens.Layout.Setup.beginHorizontal,
+            Tokens.Layout.Setup.beginVertical, Tokens.Layout.Setup.beginHorizontal,
             tint = ink.accent(tint * strength), outline = ink.accent((Tokens.Emphasis.outline + 0.2 * run.warm) * strength),
             lineWidth = 0.6 + 0.15 * run.warm, fill = ink.accent(0.09 * run.filled * strength),
         )

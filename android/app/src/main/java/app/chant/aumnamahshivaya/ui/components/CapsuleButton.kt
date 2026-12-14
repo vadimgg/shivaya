@@ -41,7 +41,7 @@ internal fun CapsuleButton(
 ) {
     val ink = LocalInk.current
     val look = CapsuleButtonStyle(
-        style, vertical, horizontal, tint = ink.accent(emphasis),
+        vertical, horizontal, tint = ink.accent(emphasis),
         outline = ink.accent(Tokens.Emphasis.outline), lineWidth = lineWidth,
     )
     Box(modifier.capsuleButton(look, enabled = true, onClick), contentAlignment = Alignment.Center) {
@@ -54,7 +54,6 @@ internal fun CapsuleButton(
  * wide, over a `fill`, padded inside it.
  */
 internal data class CapsuleButtonStyle(
-    val textStyle: TextStyle,
     val verticalPadding: Double,
     val horizontalPadding: Double,
     val tint: Color,

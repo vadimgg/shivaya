@@ -1,8 +1,9 @@
 {
-  "about": "Aum Namah Shivaya's numbers, read by both apps, the offline preview and the tools: the painting's canvas and places on it (image px; splashRim, the square of the start screen's rim that Android's splash shows), the choreography's timings (KindleLight; seconds unless noted), and the shader's tuning (Kindle.metal, through KindleConstants.h, which tools/shader_constants.py writes). The curves' own coefficients stay in code: the choreography fixtures (shared/fixtures) keep the two apps' curves equal.",
+  "about": "Aum Namah Shivaya's numbers, read by both apps, the offline preview and the tools: the painting's canvas and places on it (image px; fill, its height on every screen, in screen heights; splashRim, the square of the start screen's rim that Android's splash shows), the choreography's timings (KindleLight; seconds unless noted), and the shader's tuning (Kindle.metal, through KindleConstants.h, which tools/shader_constants.py writes). The curves' own coefficients stay in code: the choreography fixtures (shared/fixtures) keep the two apps' curves equal.",
   "canvas": [1024, 1536],
   "heart": [512, 740],
   "base": [512, 812],
+  "fill": 1.15,
   "dropImpact": [512, 676],
   "splashRim": { "center": [512, 726], "side": 456 },
   "timings": {
@@ -17,7 +18,8 @@
     "gathering": 3.0,
     "slowing": 0.5,
     "settling": 2.0,
-    "turning": 0.35
+    "turning": 0.35,
+    "restingRise": 3.5
   },
   "shader": {
     "trail": 0.4,

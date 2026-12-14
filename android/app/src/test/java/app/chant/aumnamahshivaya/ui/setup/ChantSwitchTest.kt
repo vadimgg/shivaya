@@ -110,7 +110,7 @@ class ChantSwitchTest {
         val controls = FakeControls(Chant.AUM_NAMAH_SHIVAYA)
         val change = change(controls)
         // the screen's first drop sets off 3.5 s in and lands 0.34 s later; its light folds back to the rim 4.6 s after
-        val landed = change.restingSince + KindleLight.RESTING_RISE + timings.restingDropTime
+        val landed = change.restingSince + timings.restingRise + timings.restingDropTime
         val playedOut = landed + KindleLight.RESTING_FOLDED
 
         time.advanceBy(landed + 1.0 - time.now)
@@ -148,7 +148,7 @@ class ChantSwitchTest {
     @Test
     fun aTapWhileAumsDropFallsStillRidesIt() {
         val change = change(FakeControls(Chant.AUM_NAMAH_SHIVAYA))
-        val setOff = change.restingSince + KindleLight.RESTING_RISE
+        val setOff = change.restingSince + timings.restingRise
         time.advanceBy(setOff + 0.1 - time.now)
         change.tap()
         assertNull(change.queuedAt)
@@ -159,7 +159,7 @@ class ChantSwitchTest {
     fun aTapOnceAumsDropHasPlayedOutBeginsAtOnce() {
         val change = change(FakeControls(Chant.AUM_NAMAH_SHIVAYA))
         val playedOut =
-            change.restingSince + KindleLight.RESTING_RISE + timings.restingDropTime + KindleLight.RESTING_FOLDED
+            change.restingSince + timings.restingRise + timings.restingDropTime + KindleLight.RESTING_FOLDED
         time.advanceBy(playedOut + 0.05 - time.now)
         change.tap()
         assertNull(change.queuedAt)
@@ -170,7 +170,7 @@ class ChantSwitchTest {
     fun aWaitingTapLapsesWhenTheSessionLeavesTheStartScreen() {
         val controls = FakeControls(Chant.AUM_NAMAH_SHIVAYA)
         val change = change(controls)
-        time.advanceBy(change.restingSince + KindleLight.RESTING_RISE + 1.0 - time.now)
+        time.advanceBy(change.restingSince + timings.restingRise + 1.0 - time.now)
         change.tap()
         assertTrue(change.queuedAt != null)
         controls.phase.value = ChantSession.Phase.Closing(ChantSession.Result(Chant.AUM_NAMAH_SHIVAYA, 108, 600.0, 0L))
@@ -229,7 +229,7 @@ class ChantSwitchTest {
     fun theSplashHandsOverAFullyRisenRim() {
         val change = change(FakeControls(Chant.AUM_NAMAH_SHIVAYA))
         change.openedAt(50.0)
-        assertEquals(50.0 - KindleLight.RESTING_RISE, change.restingSince, 1e-9)
+        assertEquals(50.0 - timings.restingRise, change.restingSince, 1e-9)
         assertEquals(change.restingSince, change.gustsFrom, 0.0)
     }
 }

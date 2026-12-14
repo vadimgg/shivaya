@@ -72,7 +72,7 @@ internal object SkyContext {
     }
 
     /** Runs `work` on a worker thread: its result to come, for a load on another worker to wait for. */
-    fun <T> submit(work: () -> T): Future<T> = workers.submit(Callable(work))
+    private fun <T> submit(work: () -> T): Future<T> = workers.submit(Callable(work))
 
     /**
      * `work`'s result, done on the sky's thread with the context current (null if there is none), waited for on a

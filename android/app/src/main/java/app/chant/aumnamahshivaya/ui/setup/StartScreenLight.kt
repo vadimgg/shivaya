@@ -112,7 +112,7 @@ internal class StartScreenLight(
     companion object {
         /** Aum's light `since` seconds into the screen, and until when it lasts. */
         fun dropLight(timings: AumTuning.Timings, since: Double): Passing {
-            val drops = KindleLight.restingDrops(since)
+            val drops = KindleLight.restingDrops(timings, since)
             // a landing's light reaches Begin (on the tallest screens, ~1.7 s below the linga) and settles over 2.8 s
             val settled = timings.restingDropTime + 0.15 + 1.7 + 2.8 + 0.1
             val gathers = timings.restingGather + 0.03   // the title's glints run in this long before a drop leaves
@@ -137,7 +137,7 @@ internal class StartScreenLight(
          * `only` the drop carrying a change of chant).
          */
         fun dropLight(timings: AumTuning.Timings, since: Double, only: KindleLight.RestingDrop?): DropLight {
-            val drops = KindleLight.restingDrops(since, only)
+            val drops = KindleLight.restingDrops(timings, since, only)
             // the glints run in over half a second (eased), the light flows down through the Devanagari as they meet,
             // and the drop leaves at once
             val lead = timings.restingGather

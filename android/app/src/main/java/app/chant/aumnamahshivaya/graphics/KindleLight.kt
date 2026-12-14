@@ -262,7 +262,7 @@ internal data class KindleLight(
 
         /** The quiet screens' drop on its way at `since`, if one is: gathering under the title, or falling until it lands. */
         fun restingDropOnItsWay(timings: AumTuning.Timings, since: Double): RestingDrop? {
-            val drops = restingDrops(since)
+            val drops = restingDrops(timings, since)
             val last = drops.last
             if (last != null && since < last + timings.restingDropTime) {
                 return RestingDrop(setOff = last, index = drops.index)
@@ -280,7 +280,7 @@ internal data class KindleLight(
          * otherwise.
          */
         fun restingDropPlayingOut(timings: AumTuning.Timings, since: Double): Double? {
-            val last = restingDrops(since).last ?: return null
+            val last = restingDrops(timings, since).last ?: return null
             val landed = last + timings.restingDropTime
             val done = landed + RESTING_FOLDED
             return if (since >= landed && since < done) done else null
@@ -290,7 +290,7 @@ internal data class KindleLight(
          * The quiet screens' drops, at uneven intervals (never a beat): when the latest set off (null before the first)
          * and which it was, and when the next will. With `only`, that drop alone (the one carrying a change of chant).
          */
-        fun restingDrops(since: Double, only: RestingDrop? = null): RestingDrops {
+        fun restingDrops(timings: AumTuning.Timings, since: Double, only: RestingDrop? = null): RestingDrops {
             if (only != null) {
                 return if (since < only.setOff) {
                     RestingDrops(null, only.index, only.setOff)
@@ -299,8 +299,7 @@ internal data class KindleLight(
                 }
             }
             val gaps = listOf(8.4, 10.8, 7.6, 12.2, 9.1, 11.4, 7.9, 10.1)
-            // TODO: [simplify] Give iOS's KindleLight the same named constant (RESTING_RISE) for its two 3.5s.
-            var setOff = RESTING_RISE                                   // the first, as the rim has fully risen
+            var setOff = timings.restingRise                                // the first, as the rim has fully risen
             var k = 0
             var last: Double? = null
             var index = 0
@@ -313,16 +312,13 @@ internal data class KindleLight(
             return RestingDrops(last, index, setOff)
         }
 
-        /** How long the quiet screens' rim takes to come out of darkness (s): fully risen as the first drop sets off. */
-        const val RESTING_RISE = 3.5
-
         /** How long after a quiet screen's drop lands the stone has folded back down to the rim alone (s). */
         const val RESTING_FOLDED = 4.6
 
         /**
          * The quiet screens (the start and the end): in the darkness only the linga's golden rim (the user's "Golden
          * Rim in Darkness", fitted onto the session's stone: tools/rest.py), coming out of darkness as the screen
-         * appears (`since`, seconds, over RESTING_RISE). With `drops`, now and then, unevenly, the session's own "Aum" plays, unchanged:
+         * appears (`since`, seconds, over `timings.restingRise`). With `drops`, now and then, unevenly, the session's own "Aum" plays, unchanged:
          * its drop of light falls and lands, splatters, the stone wakes from where it entered and its aura takes the
          * drop's light in; then, as at a recitation's end, it folds back down to the rim before the next drop. With
          * `only`, that drop alone.
@@ -335,13 +331,13 @@ internal data class KindleLight(
             only: RestingDrop? = null,
         ): KindleLight {
             val dropTime = timings.restingDropTime
-            val shown = smoothstep(0.0, RESTING_RISE, since)
+            val shown = smoothstep(0.0, timings.restingRise, since)
             var drop: Drop? = null
             var presence = 0.0
             var entering = 0.0
             var fed = 0.0
             var charge = 0.0
-            val setOff = if (drops) restingDrops(since, only) else null
+            val setOff = if (drops) restingDrops(timings, since, only) else null
             val last = setOff?.last
             if (setOff != null && last != null) {
                 val a = last + dropTime                                          // where it lands: its "Aum"

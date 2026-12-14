@@ -106,7 +106,7 @@ class ChoreographyTest {
      */
     @Test
     fun restingDropPlaysOutUntilTheStoneHasFolded() {
-        val landed = KindleLight.RESTING_RISE + timings.restingDropTime
+        val landed = timings.restingRise + timings.restingDropTime
         val done = landed + KindleLight.RESTING_FOLDED
         assertNull("before the first drop", KindleLight.restingDropPlayingOut(timings, since = 2.0))
         assertNull("falling", KindleLight.restingDropPlayingOut(timings, since = landed - 0.01))
@@ -209,11 +209,6 @@ class ChoreographyTest {
         assertEquals("the glow gone with the echo", 0.0, echoed.glow, 1e-12)
         assertEquals("and it rises no further", echoed.offset, ShivaLyrics.light(at = 20.0, cue = cue).offset, 1e-12)
     }
-
-    // TODO: [tests] ShivaLyrics.light is still copied by hand from ShivaLyrics.swift, with nothing keeping the two
-    //  equal (shivaLyricsLight above checks its shape on Android alone). Have iOS's ChoreographyTests record
-    //  "shiva-lyrics" (light at each STEP over shiva-loop's shivaVoiceCues, through each word's echo) and check it here
-    //  with Fixture.check, as kailash() does.
 
     @Test
     fun kailash() {

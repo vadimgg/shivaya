@@ -23,7 +23,6 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "shared/icons/drawable-nodpi/splash_rim.png"
 SIZE = 1152                     # the icon's 288 dp at xxxhdpi
 CIRCLE = SIZE * 2 // 3          # its middle 192 dp: the square's side
-FILL = 1.15                     # the painting's height in screen heights (KindleRenderer.fill)
 
 
 def main(shot_path):
@@ -32,7 +31,7 @@ def main(shot_path):
     shot = Image.open(shot_path).convert("RGB")
     w, h = shot.size
     # screen px = the linga's foot (`base`) at kindleY of the height, centred, + image px × scale (KindleRenderer)
-    scale = h / a["canvas"][1] * FILL
+    scale = h / a["canvas"][1] * a["fill"]
     (cx, cy), side = a["splashRim"]["center"], a["splashRim"]["side"]
     x = w / 2 + (cx - a["base"][0]) * scale
     y = h * kindle_y + (cy - a["base"][1]) * scale

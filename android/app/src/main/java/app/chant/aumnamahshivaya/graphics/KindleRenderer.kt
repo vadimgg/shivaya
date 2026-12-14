@@ -217,13 +217,6 @@ internal class KindleRenderer private constructor(
     companion object {
         private const val TAG = SKY_LOG
 
-        // TODO: [numbers] `fill` places the painting on every screen. It is also baked into aum.json's `splashRim` (cut
-        //  from a screenshot by tools/splash_rim.py) and read by Opening and SetupScreen through placement(). Yet it is
-        //  an inline 1.15 here and in KindleRenderer.swift. Move it to aum.json beside `canvas` and `base`, read through
-        //  AumTuning on both platforms (and by the tool).
-        /** The painting height, in screen heights. */
-        const val fill = 1.15
-
         /** The painting's texture units, as iOS's encode indexes its fragment textures. */
         private const val MAP = 0
         private const val MARKS = 1
@@ -237,7 +230,7 @@ internal class KindleRenderer private constructor(
 
         /** The linga's foot (`aum.base`) at `baseY` of the height, centred. */
         private fun placement(aum: AumTuning, w: Double, h: Double, baseY: Double): Placement {
-            val scale = h / aum.canvas[1] * fill
+            val scale = h / aum.canvas[1] * aum.fill
             return Placement(w / 2 - aum.base[0] * scale, h * baseY - aum.base[1] * scale, scale)
         }
 
@@ -261,7 +254,7 @@ internal class KindleRenderer private constructor(
 
         /** The image y on screen at `y` (a fraction of the screen's height), with the linga's foot at `baseY`. */
         fun imageY(aum: AumTuning, atScreenFraction: Double, baseY: Double): Double =
-            aum.base[1] + (atScreenFraction - baseY) * aum.canvas[1] / fill
+            aum.base[1] + (atScreenFraction - baseY) * aum.canvas[1] / aum.fill
 
         /**
          * What the renderer is made from, prepared off the GL thread (`prepare`): aum.json's numbers, the painting's
