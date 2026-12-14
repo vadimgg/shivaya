@@ -15,10 +15,14 @@ import androidx.core.splashscreen.SplashScreenViewProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.chant.aumnamahshivaya.chant.Chant
+import app.chant.aumnamahshivaya.graphics.AumTuning
+import app.chant.aumnamahshivaya.graphics.KailashTuning
 import app.chant.aumnamahshivaya.graphics.Skies
 import app.chant.aumnamahshivaya.graphics.SkyContext
 import app.chant.aumnamahshivaya.graphics.SkyView
 import app.chant.aumnamahshivaya.platform.isDebuggable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * How the app opens (Android only: iOS opens on its black launch screen, and its start screen's rim rises by itself).
@@ -76,6 +80,16 @@ internal object Opening {
 internal class OpeningModel(application: Application) : AndroidViewModel(application) {
     var intro: Intro? = null
         private set
+
+    // Aum's and Shiva's tunings read off the main thread as the window opens, so the start screen finds them read
+    // rather than parsing their JSON as it is first composed (a cold start); once read, they are kept for the app.
+    init {
+        val assets = application.assets
+        viewModelScope.launch(Dispatchers.IO) {
+            AumTuning.current(assets)
+            KailashTuning.current(assets)
+        }
+    }
 
     /**
      * Begins the intro of a window opened afresh, at the system's animator duration scale, and the start screen's

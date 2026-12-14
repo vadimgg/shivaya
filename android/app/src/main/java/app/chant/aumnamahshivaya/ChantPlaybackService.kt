@@ -17,7 +17,6 @@ import androidx.media3.session.MediaSessionService
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.debug.DebugLaunch
 import app.chant.aumnamahshivaya.debug.applyDebugAutostart
-import app.chant.aumnamahshivaya.graphics.KailashChoreography
 import app.chant.aumnamahshivaya.platform.AppEntry
 import app.chant.aumnamahshivaya.platform.AppStore
 import app.chant.aumnamahshivaya.platform.Notifications
@@ -25,21 +24,15 @@ import app.chant.aumnamahshivaya.playback.ChantLiveActivity
 import app.chant.aumnamahshivaya.playback.Media3ChantPlayer
 import app.chant.aumnamahshivaya.playback.SystemPlayback
 import app.chant.aumnamahshivaya.session.ChantControls
-import app.chant.aumnamahshivaya.session.PlaybackClock
-import app.chant.aumnamahshivaya.session.SessionDisplay
 import app.chant.aumnamahshivaya.session.ChantPreferences
 import app.chant.aumnamahshivaya.session.ChantSession
-import app.chant.aumnamahshivaya.session.SessionPlan
-import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * The chant's home in the process, and the app's composition root (iOS's ChantApp), so playback outlives the activity:
@@ -49,90 +42,40 @@ import kotlinx.coroutines.flow.asStateFlow
 @UnstableApi
 class ChantPlaybackService : MediaSessionService() {
     /**
-     * The screens' only way to the chant (ChantControls): the session's phase, the recording's clock and Shiva's
-     * choreography to read, and requests, each forwarded to the session the service keeps private.
+     * The screens' only way to the chant: the session itself, as ChantControls (its phase, the recording's clock and
+     * Shiva's choreography to read, and its requests), as iOS's screens call the session; and the debug launch.
      */
-    internal inner class LocalBinder : Binder(), ChantControls {
-        override val phase: StateFlow<ChantSession.Phase> get() = chantSession.phase
-
-        override val clock: StateFlow<PlaybackClock?> get() = chantPlayer.clock
-
-        override val kailash: StateFlow<KailashChoreography?> = preparedKailash.asStateFlow()
-
-        override val afterChant: ChantPreferences.AfterChant get() = chantSession.afterChant
-
-        override val elapsed: Double get() = chantSession.elapsed
-
-        override fun display(at: Double): SessionDisplay.Sample = chantSession.display(at)
-
-        override fun sampleLevel(): Double = chantPlayer.sampleLevel()
-
-        override fun limit(plan: SessionPlan, target: SessionPlan.Target): SessionPlan.Limit? =
-            chantSession.limit(plan, target)
-
-        override fun selectChant(chant: Chant) = chantSession.selectChant(chant)
-
-        override fun selectMeasure(measure: SessionPlan.Measure) = chantSession.selectMeasure(measure)
-
-        override fun selectTarget(target: SessionPlan.Target) = chantSession.selectTarget(target)
-
-        override fun addChoice(count: Int) = chantSession.addChoice(count)
-
-        override fun changeChoice(old: Int, to: Int) = chantSession.changeChoice(old, to)
-
-        override fun removeChoice() = chantSession.removeChoice()
-
-        override fun selectVisuals(visuals: ChantPreferences.Visuals) = chantSession.selectVisuals(visuals)
-
-        override fun selectLengthOptions(options: ChantPreferences.LengthOptions) =
-            chantSession.selectLengthOptions(options)
-
-        override fun selectAfterChant(afterChant: ChantPreferences.AfterChant) = chantSession.selectAfterChant(afterChant)
-
-        override fun begin() = chantSession.begin()
-
-        override fun pause(runId: Long) {
-            chantSession.pause(runId)
-        }
-
-        override fun resume(runId: Long) {
-            chantSession.resume(runId)
-        }
-
-        override fun stop(runId: Long) = chantSession.stop(runId)
-
-        override fun returnHome() = chantSession.returnHome()
-
+    internal inner class LocalBinder : Binder(), ChantControls by chantSession {
         /** Debug: the launch's options (DebugLaunch): its chant and measure at once, the rest once the timings are loaded. */
         fun debugLaunch(launch: DebugLaunch) {
             chantSession.debugPlan(launch.chant, launch.loop)
             pendingDebugLaunch = launch
             if (assetsLoaded == AssetLoad.LOADED) applyDebugLaunch()
         }
-
-        /** Changes the display from the moment playback has reached. */
-        override fun choose(mode: SessionDisplay.Mode) = chantSession.choose(mode)
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val assetWorker = Executors.newSingleThreadExecutor()
-    private val preparedKailash = MutableStateFlow<KailashChoreography?>(null)
 
-    /** Whether the asset worker has loaded the timelines and Shiva's choreography. */
+    /** Whether the timelines and Shiva's choreography have been loaded and handed to the session. */
     private enum class AssetLoad { LOADING, LOADED }
 
     private var assetsLoaded = AssetLoad.LOADING
     private var pendingDebugLaunch: DebugLaunch? = null
-    private val binder = LocalBinder()
 
-    /** Follows the session for the lock screen and the notifications, on the main thread. */
-    private val following = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /**
+     * The service's own work on the main thread, until it is destroyed: loading the assets (read on an IO thread) and
+     * following the session for the lock screen and the notifications.
+     */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var player: ExoPlayer
     private lateinit var chantPlayer: Media3ChantPlayer
     private lateinit var systemPlayback: SystemPlayback
     private lateinit var mediaSession: MediaSession
     private lateinit var chantSession: ChantSession
+
+    /** The screens' binder, made once the session is (onCreate). */
+    private lateinit var binder: LocalBinder
 
     /** Each chant's artwork for the lock screen (PNG bytes), read once. */
     private val artwork = mutableMapOf<Chant, ByteArray>()
@@ -153,6 +96,7 @@ class ChantPlaybackService : MediaSessionService() {
         )
         val preferences = ChantPreferences(getSharedPreferences(AppStore.NAME, MODE_PRIVATE))
         chantSession = ChantSession(player = chantPlayer, preferences = preferences)
+        binder = LocalBinder()
 
         val openApp = AppEntry.LOCK_SCREEN.pendingIntent(this)
         // the media notification: the app's small icon, in its channel, named plainly ("Chant session")
@@ -180,20 +124,18 @@ class ChantPlaybackService : MediaSessionService() {
             initial = chantSession.phase.value,
         )
         // the phase as it changes, and the clock's ticks for the rounds as they go by
-        following.launch {
+        scope.launch {
             combine(chantSession.phase, chantPlayer.clock) { phase, _ -> phase }.collect(liveActivity::follow)
         }
 
-        assetWorker.execute {
-            val loaded = ChantAssets.load(assets)
-            handler.post {
-                if (assetWorker.isShutdown) return@post
-                chantPlayer.loopLevels = loaded.levels
-                chantSession.prepare(loaded.timelines, loaded.aum)
-                preparedKailash.value = loaded.kailash
-                assetsLoaded = AssetLoad.LOADED
-                applyDebugLaunch()
-            }
+        // read on an IO thread and handed over on the main thread, unless the service has gone meanwhile (a load that
+        // fails, aum.json missing, throws on: the app can't go on without it)
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) { ChantAssets.load(assets) }
+            chantPlayer.loopLevels = loaded.levels
+            chantSession.prepare(loaded.timelines, loaded.aum, loaded.kailash)
+            assetsLoaded = AssetLoad.LOADED
+            applyDebugLaunch()
         }
     }
 
@@ -219,8 +161,7 @@ class ChantPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        following.cancel()
-        assetWorker.shutdownNow()
+        scope.cancel()
         handler.removeCallbacksAndMessages(null)
         chantPlayer.close()
         mediaSession.release()

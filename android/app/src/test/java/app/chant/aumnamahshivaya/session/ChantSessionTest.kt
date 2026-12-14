@@ -394,5 +394,6 @@ class ChantSessionTest {
         override fun freeze(at: Double) {
             frozenAt = at
         }
+        override fun sampleLevel(): Double = 0.0
     }
 }

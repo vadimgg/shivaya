@@ -71,6 +71,61 @@ class ChantPreferencesTest {
     }
 
     @Test
+    fun formerAutoStillnessSwitchIsRewrittenAsTheVisualsMode() {
+        for ((switch, mode) in listOf(false to "throughout", true to "firstFew")) {
+            val store = MemoryPreferences(mapOf("autoStillness" to switch, "animatedRepetitions" to 9))
+            val first = ChantPreferences(store)
+            assertEquals(mode, store.values["chantAnimation"])
+            assertTrue("the switch goes", "autoStillness" !in store.values)
+            assertEquals("read the same before and after", first.visuals, ChantPreferences(store).visuals)
+        }
+        assertEquals(Visuals.First(9), read("autoStillness" to true, "animatedRepetitions" to 9).visuals)
+        val saved = MemoryPreferences(mapOf("autoStillness" to false, "chantAnimation" to "off"))
+        assertEquals("a saved mode wins, as before", Visuals.Off, ChantPreferences(saved).visuals)
+        assertEquals("off", saved.values["chantAnimation"])
+        assertTrue("autoStillness" !in saved.values)
+        val unknown = MemoryPreferences(mapOf("autoStillness" to false, "chantAnimation" to "nonsense"))
+        assertEquals("an unknown mode left it to the switch", Visuals.Throughout, ChantPreferences(unknown).visuals)
+        assertEquals(Visuals.Throughout, ChantPreferences(unknown).visuals)
+    }
+
+    @Test
+    fun earlierCountKeysAreRewrittenAsIOSKeys() {
+        val store = MemoryPreferences(
+            mapOf("AUM_NAMAH_SHIVAYA.COUNT" to 54, "SHIVA_SHIVA.MINUTES" to 0, "mode" to "COUNT"),
+        )
+        val expected = mapOf("aumNamahShivaya.rounds" to 54, "shivaShiva.minutes" to 0)
+        assertEquals(expected, ChantPreferences(store).chosenCounts)
+        assertEquals(expected + ("mode" to "COUNT"), store.values)
+        assertEquals("read the same again", expected, ChantPreferences(store).chosenCounts)
+        val both = MemoryPreferences(mapOf("AUM_NAMAH_SHIVAYA.COUNT" to 54, "aumNamahShivaya.rounds" to 108))
+        assertEquals("the current key wins", mapOf("aumNamahShivaya.rounds" to 108), ChantPreferences(both).chosenCounts)
+        assertTrue("AUM_NAMAH_SHIVAYA.COUNT" !in both.values)
+    }
+
+    @Test
+    fun aResultWithoutItsFinishIsReadAsFinishingAtEachLaunch() {
+        val store = MemoryPreferences(
+            mapOf("result.chant" to "AUM_NAMAH_SHIVAYA", "result.count" to 108, "result.elapsed" to 60_000L),
+        )
+        assertEquals(1_000L, ChantPreferences(store, now = { 1_000L }).result?.finishedAt)
+        assertTrue("not rewritten", "result.finishedAt" !in store.values)
+        assertEquals("the next launch's own", 2_000L, ChantPreferences(store, now = { 2_000L }).result?.finishedAt)
+    }
+
+    @Test
+    fun aCurrentStoreIsLeftAsItIs() {
+        val values = mapOf(
+            "chantAnimation" to "firstFew", "animatedRepetitions" to 5, "aumNamahShivaya.rounds" to 108,
+            "result.chant" to "SHIVA_SHIVA", "result.count" to 2, "result.elapsed" to 45_000L,
+            "result.finishedAt" to 1_800_000_000_000L,
+        )
+        val store = MemoryPreferences(values)
+        ChantPreferences(store)
+        assertEquals(values, store.values)
+    }
+
+    @Test
     fun resultInMilliseconds() {
         val store = MemoryPreferences(
             mapOf("result.chant" to "SHIVA_SHIVA", "result.count" to 108, "result.elapsed" to 1_234_567L),
@@ -106,10 +161,11 @@ class ChantPreferencesTest {
         assertEquals(listOf(11, 108), q.choices[SessionPlan.Measure.ROUNDS])
         assertTrue("an unchanged list isn't saved", "minuteChoices" !in store.values)
         assertEquals(ChantSession.Result(Chant.SHIVA_SHIVA, 2, 45.0, 1_800_000_000_000L), q.result)
-        assertEquals("saved under the earlier keys", 20, store.values["SHIVA_SHIVA.MINUTES"])
+        assertEquals("saved under iOS's keys", 20, store.values["shivaShiva.minutes"])
+        assertTrue("not under the earlier ones", "SHIVA_SHIVA.MINUTES" !in store.values)
         assertEquals(45_000L, store.values["result.elapsed"])
         assertEquals("durationOptions as iOS saves it", "minutes", store.values["durationOptions"])
-        assertTrue("the earlier switch goes once the visuals are saved", "autoStillness" !in store.values)
+        assertTrue("the earlier switch is gone", "autoStillness" !in store.values)
         p.result = null
         assertNull(ChantPreferences(store).result)
     }

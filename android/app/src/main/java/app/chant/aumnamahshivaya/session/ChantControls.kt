@@ -1,15 +1,17 @@
 package app.chant.aumnamahshivaya.session
 
+import androidx.annotation.MainThread
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.graphics.KailashChoreography
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * What the screens can read and ask of the chant, named as iOS's ChantSession members. The playback service's binder
- * implements it and forwards each to the session it keeps private: the screens read the phase and the clock as state
- * (each frame, as iOS's TimelineView reads the session), and playback requests name their run, so a late tap can't act
- * on a later session.
+ * What the screens can read and ask of the chant, named as iOS's ChantSession members: ChantSession implements it, as
+ * iOS's screens call the session directly, and the playback service's binder hands the screens its session through it.
+ * The screens read the phase and the clock as state (each frame, as iOS's TimelineView reads the session), and playback
+ * requests name their run, so a late tap can't act on a later session. On the main thread, as iOS's `@MainActor`.
  */
+@MainThread
 internal interface ChantControls {
     /** Where the session stands. */
     val phase: StateFlow<ChantSession.Phase>
@@ -48,8 +50,13 @@ internal interface ChantControls {
     fun selectLengthOptions(options: ChantPreferences.LengthOptions)
     fun selectAfterChant(afterChant: ChantPreferences.AfterChant)
     fun begin()
-    fun pause(runId: Long)
-    fun resume(runId: Long)
+
+    /** Pauses run `runId`, if it is the one playing: whether it asked the player to (the screens needn't look). */
+    fun pause(runId: Long): Boolean
+
+    /** Resumes run `runId`, if it is the one paused: whether it asked the player to (the screens needn't look). */
+    fun resume(runId: Long): Boolean
+
     fun stop(runId: Long)
     fun returnHome()
     fun choose(mode: SessionDisplay.Mode)

@@ -36,13 +36,14 @@ internal fun JSONArray.ints(): List<Int> = List(length()) { getInt(it) }
 
 /**
  * A file read once for the whole app (iOS: a type's `static let current`), by whichever asks first; asked again while
- * it is missing or malformed. Any thread.
+ * it is missing or malformed. Any thread: one asking while another reads it waits for that read and gets its value,
+ * and once it is read, asking costs a volatile read.
  */
 internal class ReadOnce<T : Any>(private val read: (AssetManager) -> T?) {
     @Volatile
     private var value: T? = null
 
-    fun get(assets: AssetManager): T? = value ?: read(assets)?.also { value = it }
+    fun get(assets: AssetManager): T? = value ?: synchronized(this) { value ?: read(assets)?.also { value = it } }
 }
 
 /**

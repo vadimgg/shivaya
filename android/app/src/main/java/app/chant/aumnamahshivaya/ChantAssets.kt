@@ -12,7 +12,7 @@ import app.chant.aumnamahshivaya.playback.PLAYBACK_LOG
 
 /**
  * What the chant's session needs from the assets: the timelines, Aum's numbers, the voice's loudness through the loops
- * and Shiva's choreography (ChantPlaybackService loads them on its worker and hands them over on the main thread).
+ * and Shiva's choreography (ChantPlaybackService loads them on an IO thread and hands them over on the main thread).
  */
 internal data class ChantAssets(
     val timelines: Map<Chant, ChantTimeline>,
@@ -21,7 +21,7 @@ internal data class ChantAssets(
     val kailash: KailashChoreography?,
 ) {
     companion object {
-        /** Reads them all, on the calling (worker) thread. */
+        /** Reads them all, on the calling (IO) thread. */
         fun load(assets: AssetManager): ChantAssets {
             val timelines = buildMap {
                 for (chant in Chant.entries) {

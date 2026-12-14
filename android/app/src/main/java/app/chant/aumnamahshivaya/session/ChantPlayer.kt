@@ -26,6 +26,9 @@ internal interface ChantPlayer {
     /** Debug (DebugLaunch): holds the session's screen at `at` seconds, silent, its phase as it plays. */
     fun freeze(at: Double)
 
+    /** Smoothed loudness of the voice right now, 0…1 (iOS's ChantRecording.sampleLevel); 0 with no recording. */
+    fun sampleLevel(): Double
+
     /**
      * How a run's recording ended (iOS's ChantRecording.End), reported once (ChantSession.onPlaybackEnded), after which
      * the player has let it go.

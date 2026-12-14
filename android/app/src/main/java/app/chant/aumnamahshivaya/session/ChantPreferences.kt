@@ -7,7 +7,8 @@ import kotlin.math.roundToLong
 
 /**
  * The listener's settings and the start screen's choices, kept between launches under the keys earlier versions used,
- * as iOS's ChantPreferences: each change is saved as it is made. Anything unsaved takes its default.
+ * as iOS's ChantPreferences: each change is saved as it is made. Anything unsaved takes its default. What earlier betas
+ * saved otherwise is rewritten under the current keys as it is made (`migrate`), so the settings read only those.
  */
 internal class ChantPreferences(
     private val store: SharedPreferences,
@@ -39,6 +40,11 @@ internal class ChantPreferences(
 
     /** What follows the chant on the closing screen: "Shanti", or a meditation timer counting up. */
     enum class AfterChant { SHANTI, MEDITATION_TIMER }
+
+    // before any setting is read from the store
+    init {
+        migrate()
+    }
 
     /**
      * The chant the start screen shows, kept only while the app runs: every launch opens on Aum Namah Shivaya, whose
@@ -76,25 +82,18 @@ internal class ChantPreferences(
         }
 
     /**
-     * The count chosen for each chant in each measure, keyed as iOS keys them ("aumNamahShivaya.rounds": 108), 0 for
-     * the loop. Saved under Android's earlier keys ("AUM_NAMAH_SHIVAYA.COUNT").
+     * The count chosen for each chant in each measure, keyed and saved as iOS keys them ("aumNamahShivaya.rounds": 108),
+     * 0 for the loop.
      */
     var chosenCounts: Map<String, Int> = buildMap {
-        for (chant in Chant.entries) {
-            for (measure in SessionPlan.Measure.entries) {
-                val key = savedKey(chant, measure)
-                if (store.contains(key)) put(SessionPlan.targetKey(chant, measure), store.getInt(key, 0))
-            }
+        for (key in targetKeys) {
+            if (store.contains(key)) put(key, store.getInt(key, 0))
         }
     }
         set(value) {
             field = value
             store.edit {
-                for (chant in Chant.entries) {
-                    for (measure in SessionPlan.Measure.entries) {
-                        value[SessionPlan.targetKey(chant, measure)]?.let { putInt(savedKey(chant, measure), it) }
-                    }
-                }
+                for (key in targetKeys) value[key]?.let { putInt(key, it) }
             }
         }
 
@@ -132,18 +131,14 @@ internal class ChantPreferences(
             ?.sorted()
             ?.takeIf { it.isNotEmpty() }
 
-    /** Saved as iOS saves it: the mode's name and, for the first few rounds, how many (or the earlier on/off switch). */
+    /** Saved as iOS saves it: the mode's name and, for the first few rounds, how many. */
     private fun loadVisuals(): Visuals {
         val rounds = store.getInt(VISUAL_ROUNDS, 3).coerceIn(1, 999)
         return when (store.getString(VISUALS, null)) {
             "throughout" -> Visuals.Throughout
             "firstFew" -> Visuals.First(rounds)
             "off" -> Visuals.Off
-            else -> when {
-                !store.contains(LEGACY_AUTO_STILLNESS) -> Visuals.First(rounds)
-                store.getBoolean(LEGACY_AUTO_STILLNESS, true) -> Visuals.First(rounds)
-                else -> Visuals.Throughout
-            }
+            else -> Visuals.First(rounds)
         }
     }
 
@@ -158,13 +153,13 @@ internal class ChantPreferences(
                 Visuals.Off -> "off"
             }
             putString(VISUALS, name)
-            remove(LEGACY_AUTO_STILLNESS)
         }
     }
 
     /**
      * Saved in whole milliseconds, as earlier versions saved it. A result kept by a version that didn't save its finish
-     * is read as finishing now, so its meditation timer counts from here.
+     * is read as finishing now, so its meditation timer counts from here: from each launch until Return, as before, so
+     * it is read so rather than rewritten once (`migrate`), which would hold it to the first launch's.
      */
     private fun loadResult(): ChantSession.Result? {
         val chant = Chant.entries.firstOrNull { it.name == store.getString(RESULT_CHANT, null) } ?: return null
@@ -190,6 +185,32 @@ internal class ChantPreferences(
         }
     }
 
+    /**
+     * Rewrites what earlier betas saved under the current keys, once, as the preferences are made (an upgrading
+     * listener's settings come out the same): the former stillness switch as the visuals' mode, and the counts chosen
+     * under Android's earlier keys ("AUM_NAMAH_SHIVAYA.COUNT") under iOS's ("aumNamahShivaya.rounds"). A result saved
+     * without its finish is left to `loadResult`.
+     */
+    private fun migrate() {
+        val legacyCounts = Chant.entries.flatMap { chant ->
+            SessionPlan.Measure.entries.map { measure -> legacyCountKey(chant, measure) to SessionPlan.targetKey(chant, measure) }
+        }.filter { (legacy, _) -> store.contains(legacy) }
+        if (!store.contains(LEGACY_AUTO_STILLNESS) && legacyCounts.isEmpty()) return
+        store.edit {
+            if (store.contains(LEGACY_AUTO_STILLNESS)) {
+                // the switch decided only while the visuals' mode wasn't saved (on: the first few rounds, off: throughout)
+                if (store.getString(VISUALS, null) !in VISUALS_NAMES) {
+                    putString(VISUALS, if (store.getBoolean(LEGACY_AUTO_STILLNESS, true)) "firstFew" else "throughout")
+                }
+                remove(LEGACY_AUTO_STILLNESS)
+            }
+            for ((legacy, current) in legacyCounts) {
+                if (!store.contains(current)) putInt(current, store.getInt(legacy, 0))
+                remove(legacy)
+            }
+        }
+    }
+
     companion object {
         /**
          * The counts the start screen offers at first; the listener adds to and takes from them (CountPanel). Rounds
@@ -205,6 +226,8 @@ internal class ChantPreferences(
         private const val LENGTH_OPTIONS = "durationOptions"
         private const val VISUALS = "chantAnimation"
         private const val VISUAL_ROUNDS = "animatedRepetitions"
+        /** The visuals' modes, as saved under VISUALS. */
+        private val VISUALS_NAMES = setOf("throughout", "firstFew", "off")
         private const val AFTER_CHANT = "showsPostChantTimer"
         /** The earlier switch: settle into stillness after the first rounds, or not. */
         private const val LEGACY_AUTO_STILLNESS = "autoStillness"
@@ -213,14 +236,20 @@ internal class ChantPreferences(
         private const val RESULT_ELAPSED = "result.elapsed"
         private const val RESULT_FINISHED_AT = "result.finishedAt"
 
-        /** A measure's name in Android's saved keys: rounds under their earlier name, COUNT. */
+        /** A measure's name in Android's saved keys (the measure picked): rounds under their earlier name, COUNT. */
         private val SessionPlan.Measure.storageKey: String
             get() = when (this) {
                 SessionPlan.Measure.ROUNDS -> "COUNT"
                 SessionPlan.Measure.MINUTES -> "MINUTES"
             }
 
-        private fun savedKey(chant: Chant, measure: SessionPlan.Measure) = "${chant.name}.${measure.storageKey}"
+        /** Where `chosenCounts` keeps each chant's count in each measure, as iOS keys them. */
+        private val targetKeys: List<String> = Chant.entries.flatMap { chant ->
+            SessionPlan.Measure.entries.map { measure -> SessionPlan.targetKey(chant, measure) }
+        }
+
+        /** Where earlier betas saved a chosen count ("AUM_NAMAH_SHIVAYA.COUNT"), until `migrate`. */
+        private fun legacyCountKey(chant: Chant, measure: SessionPlan.Measure) = "${chant.name}.${measure.storageKey}"
 
         /** Where a measure's list of counts is saved, under iOS's keys. */
         private val SessionPlan.Measure.choicesKey: String

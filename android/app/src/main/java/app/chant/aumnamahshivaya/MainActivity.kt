@@ -21,6 +21,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.media3.common.util.UnstableApi
 import app.chant.aumnamahshivaya.debug.DebugLaunch
+import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.theme.DesignScale
 import app.chant.aumnamahshivaya.ui.opening.Opening
 import app.chant.aumnamahshivaya.ui.opening.OpeningModel
@@ -107,8 +108,11 @@ internal class PlaybackBinding(application: Application) : AndroidViewModel(appl
     /** Debug: the launch's options, handed to the service once connected (DebugLaunch). */
     private var debugLaunch: DebugLaunch? = null
 
-    /** The service's binder, once connected (null before, or while the system connects again). */
-    val binder: ChantPlaybackService.LocalBinder? get() = (connection as? Connection.Connected)?.binder
+    /**
+     * The service's session as the screens reach it (its binder, as ChantControls), once connected (null before, or
+     * while the system connects again). The debug launch goes through `debugLaunch`.
+     */
+    val binder: ChantControls? get() = (connection as? Connection.Connected)?.binder
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {

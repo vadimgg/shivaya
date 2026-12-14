@@ -1,9 +1,11 @@
 package app.chant.aumnamahshivaya.session
 
+import androidx.annotation.MainThread
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.ChantTimeline
 import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.graphics.AumTuning
+import app.chant.aumnamahshivaya.graphics.KailashChoreography
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,15 +13,16 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * The chant, as iOS's ChantSession: the plan chosen on the start screen (SessionPlan, from ChantPreferences) and the
  * session's phases: setup, starting (Android waits for the player), playing, paused, stopping, closing. The service owns
- * one session; commands, player events and the phase's updates all use the same thread. The screens read the phase as
- * state (`phase`), as iOS's read the session's.
+ * one session; commands, player events and the phase's updates all use the main thread. The screens read it and ask of it
+ * through ChantControls (the phase as state, the recording's clock, Shiva's choreography), as iOS's call the session.
  */
+@MainThread
 internal class ChantSession(
     private val player: ChantPlayer,
     private val preferences: ChantPreferences,
     /** The wall clock, in milliseconds since 1970: when a session finished. */
     private val now: () -> Long = System::currentTimeMillis,
-) : ChantPlaybackHandler {
+) : ChantControls, ChantPlaybackHandler {
     /** A session's plan, fixed at Begin. */
     data class Run(
         val id: Long,
@@ -101,12 +104,22 @@ internal class ChantSession(
     private var display: SessionDisplay? = null
 
     private val state = MutableStateFlow<Phase>(preferences.result?.let(Phase::Closing) ?: setup())
+    private val preparedKailash = MutableStateFlow<KailashChoreography?>(null)
 
     /** Where the session stands, as state the screens read. */
-    val phase: StateFlow<Phase> = state.asStateFlow()
+    override val phase: StateFlow<Phase> = state.asStateFlow()
+
+    /**
+     * The recording's latest clock (the player's: published on each tick and on play, pause and stop; null with no
+     * recording), which the screens carry to their frames.
+     */
+    override val clock: StateFlow<PlaybackClock?> get() = player.clock
+
+    /** Shiva Shiva's choreography, built once with the timelines (`prepare`; null until then, or if it can't be). */
+    override val kailash: StateFlow<KailashChoreography?> = preparedKailash.asStateFlow()
 
     /** What follows the chant on the closing screen (iOS: preferences.afterChant). */
-    val afterChant: ChantPreferences.AfterChant get() = preferences.afterChant
+    override val afterChant: ChantPreferences.AfterChant get() = preferences.afterChant
 
     /** The plan, from what is saved (ChantPreferences); a change to it is saved, only what changed. */
     val plan: SessionPlan
@@ -115,19 +128,24 @@ internal class ChantSession(
             preferences.choices,
         )
 
-    fun prepare(loaded: Map<Chant, ChantTimeline>, aum: AumTuning) {
+    /**
+     * The timings, Aum's numbers and Shiva's choreography, once loaded (the service reads them off the main thread): the start screen
+     * can begin, and then the choreography is published.
+     */
+    fun prepare(loaded: Map<Chant, ChantTimeline>, aum: AumTuning, kailash: KailashChoreography? = null) {
         timelines = loaded
         this.aum = aum
         if (state.value is Phase.Setup) update(setup())
+        preparedKailash.value = kailash
     }
 
     // The plan
 
-    fun selectChant(chant: Chant) = edit(plan.copy(chant = chant))
+    override fun selectChant(chant: Chant) = edit(plan.copy(chant = chant))
 
-    fun selectMeasure(measure: SessionPlan.Measure) = edit(plan.withMeasure(measure))
+    override fun selectMeasure(measure: SessionPlan.Measure) = edit(plan.withMeasure(measure))
 
-    fun selectTarget(target: SessionPlan.Target) {
+    override fun selectTarget(target: SessionPlan.Target) {
         val checked = when (target) {
             is SessionPlan.Target.Finite -> SessionPlan.Target.Finite(target.count.coerceIn(plan.measure.range))
             SessionPlan.Target.Loop -> target
@@ -136,37 +154,37 @@ internal class ChantSession(
     }
 
     /** Offers `count` among the current measure's counts and chooses it (the count panel's ADD). */
-    fun addChoice(count: Int) = edit(plan.addChoice(count))
+    override fun addChoice(count: Int) = edit(plan.addChoice(count))
 
     /** Puts `to` in place of `old` among the current measure's counts and chooses it (the count panel's SAVE). */
-    fun changeChoice(old: Int, to: Int) = edit(plan.changeChoice(old, to))
+    override fun changeChoice(old: Int, to: Int) = edit(plan.changeChoice(old, to))
 
     /** Takes the chosen count off the list (the count panel's REMOVE). */
-    fun removeChoice() = edit(plan.removeChoice())
+    override fun removeChoice() = edit(plan.removeChoice())
 
     /**
      * What `target` would come to in `plan`'s chant's recording, in its measure: its rounds, length and fade (null for
      * the loop, and until the timings are loaded). Each plan its own chant's, so the start screen's outgoing controls
      * keep theirs while the chant changes.
      */
-    fun limit(plan: SessionPlan, target: SessionPlan.Target): SessionPlan.Limit? =
+    override fun limit(plan: SessionPlan, target: SessionPlan.Target): SessionPlan.Limit? =
         timelines?.get(plan.chant)?.let { plan.limit(target, it) }
 
-    fun selectVisuals(visuals: ChantPreferences.Visuals) {
+    override fun selectVisuals(visuals: ChantPreferences.Visuals) {
         if (state.value !is Phase.Setup || visuals == preferences.visuals) return
         preferences.visuals = visuals
         update(setup())
     }
 
     /** Settings → Length: which measures the start screen offers. */
-    fun selectLengthOptions(options: ChantPreferences.LengthOptions) {
+    override fun selectLengthOptions(options: ChantPreferences.LengthOptions) {
         if (state.value !is Phase.Setup || options == preferences.lengthOptions) return
         preferences.lengthOptions = options
         update(setup())
     }
 
     /** Settings → Meditation timer: what follows the chant on the closing screen. */
-    fun selectAfterChant(afterChant: ChantPreferences.AfterChant) {
+    override fun selectAfterChant(afterChant: ChantPreferences.AfterChant) {
         if (state.value !is Phase.Setup || afterChant == preferences.afterChant) return
         preferences.afterChant = afterChant
         update(setup())
@@ -185,19 +203,22 @@ internal class ChantSession(
     // The session's screen
 
     /** What the screen shows of the picture at `at` (the visuals, with no session under way). */
-    fun display(at: Double): SessionDisplay.Sample = display?.sample(at) ?: SessionDisplay.Sample()
+    override fun display(at: Double): SessionDisplay.Sample = display?.sample(at) ?: SessionDisplay.Sample()
+
+    /** Smoothed loudness of the voice right now, 0…1, for the sky to follow (iOS: recording.sampleLevel()). */
+    override fun sampleLevel(): Double = player.sampleLevel()
 
     /**
      * Elapsed session time as heard, in seconds (iOS: elapsed): the recording's clock read now, its repeats included;
      * the result's seconds while closing; 0 otherwise.
      */
-    val elapsed: Double
+    override val elapsed: Double
         get() = player.clock.value?.elapsedAt(System.nanoTime())
             ?: (state.value as? Phase.Closing)?.result?.seconds
             ?: 0.0
 
     /** The listener chooses the visuals, stillness or dimming from now on this session. */
-    fun choose(mode: SessionDisplay.Mode) {
+    override fun choose(mode: SessionDisplay.Mode) {
         when (state.value) {
             is Phase.Playing, is Phase.Paused, is Phase.Stopping -> display?.choose(mode, elapsed)
             else -> Unit
@@ -206,7 +227,7 @@ internal class ChantSession(
 
     // Control
 
-    fun begin() {
+    override fun begin() {
         val setup = state.value as? Phase.Setup ?: return
         if (setup.readiness !is Readiness.Ready) return
         val plan = setup.plan
@@ -219,9 +240,8 @@ internal class ChantSession(
     }
 
     /** Pauses run `runId`, if it is the one playing: whether it asked the player to. */
-    fun pause(runId: Long): Boolean {
-        val playing = state.value as? Phase.Playing ?: return false
-        if (playing.run.id != runId) return false
+    override fun pause(runId: Long): Boolean {
+        if (live(runId) !is Phase.Playing) return false
         player.pause()
         return true
     }
@@ -231,23 +251,20 @@ internal class ChantSession(
      * (another app holds it, as during a call), it reports so (PlaybackEvent.Refused) and the session stays paused and
      * says so, as iOS's.
      */
-    fun resume(runId: Long): Boolean {
-        val paused = state.value as? Phase.Paused ?: return false
-        if (paused.run.id != runId) return false
+    override fun resume(runId: Long): Boolean {
+        if (live(runId) !is Phase.Paused) return false
         player.resume()
         return true
     }
 
     /** Ends run `runId` and returns to the start, with a short fade if it is playing; if it is still under way. */
-    fun stop(runId: Long) {
-        val live = state.value as? Phase.Live ?: return
-        if (live is Phase.Stopping || live.run.id != runId) return
-        val run = live.run
+    override fun stop(runId: Long) {
+        val run = live(runId)?.run ?: return
         update(Phase.Stopping(run))
         player.stop()
     }
 
-    fun returnHome() {
+    override fun returnHome() {
         if (state.value is Phase.Closing) update(setup())
     }
 
@@ -274,9 +291,8 @@ internal class ChantSession(
 
     /** What run `runId`'s player reports as it goes on. (While stopping, the fade decides: nothing changes.) */
     fun onPlaybackEvent(runId: Long, event: PlaybackEvent) {
-        val current = state.value as? Phase.Live ?: return
+        val current = live(runId) ?: return
         val run = current.run
-        if (run.id != runId || current is Phase.Stopping) return
         when (event) {
             PlaybackEvent.Playing -> update(Phase.Playing(run))
             // paused already: a failure to resume stays until it plays again
@@ -299,9 +315,8 @@ internal class ChantSession(
      * (While stopping, the fade decides: back to the start, with no word.)
      */
     fun onPlaybackEnded(runId: Long, how: ChantPlayer.End) {
-        val current = state.value as? Phase.Live ?: return
+        val current = live(runId, orStopping = true) ?: return
         val run = current.run
-        if (run.id != runId) return
         if (current is Phase.Stopping) return end(setup())
         when (how) {
             is ChantPlayer.End.Played -> {
@@ -355,6 +370,15 @@ internal class ChantSession(
                 player.jump(autostart.coerceAtLeast(0.0), if (muted) 0f else 1f)
             }
         }
+    }
+
+    /**
+     * The session under way, if it is run `runId`'s and isn't stopping (with `orStopping`, stopping too): what a request
+     * or a report naming its run may act on.
+     */
+    private fun live(runId: Long, orStopping: Boolean = false): Phase.Live? {
+        val live = state.value as? Phase.Live ?: return null
+        return live.takeIf { it.run.id == runId && (orStopping || it !is Phase.Stopping) }
     }
 
     /** The run is over: its display goes with it. */
