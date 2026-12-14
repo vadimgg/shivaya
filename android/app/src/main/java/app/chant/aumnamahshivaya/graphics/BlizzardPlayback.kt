@@ -55,16 +55,29 @@ internal class BlizzardPlayback private constructor(context: Context) {
         /** SurfaceTexture's transform: the frame's coordinates to the texture's. */
         val transform = FloatArray(16)
 
+        /** The number of the latest decoded frame available to the overlay. */
+        @Volatile
+        var serial = 0L
+            private set
+
+        private var latched = 0L
+
+        init {
+            surfaceTexture.setOnFrameAvailableListener { serial++ }
+        }
+
         /** Whether its texture has been let go. */
         var state = State.MADE
             private set
 
         enum class State { MADE, RELEASED }
 
-        /** Acquires the most recent decoded frame with this texture's context current. */
-        fun latch() {
+        /** Acquires a new frame with this texture's context current, reusing it while only the feather moves. */
+        fun latch(serial: Long) {
+            if (serial == latched) return
             surfaceTexture.updateTexImage()
             surfaceTexture.getTransformMatrix(transform)
+            latched = serial
         }
 
         fun release() {
@@ -98,7 +111,7 @@ internal class BlizzardPlayback private constructor(context: Context) {
         data object Waiting : Readiness
 
         /** Its frames, the movie `width` × `height` px (both halves). */
-        class Ready(val frames: Frames, val width: Int, val height: Int) : Readiness
+        class Ready(val frames: Frames, val serial: Long, val width: Int, val height: Int) : Readiness
 
         /** No frame to come: the player failed before giving one. */
         data object Failed : Readiness
@@ -109,7 +122,10 @@ internal class BlizzardPlayback private constructor(context: Context) {
         get() {
             val frames = frames
             val video = player.videoSize
-            if (frames != null && video.width != 0 && video.height != 0) return Readiness.Ready(frames, video.width, video.height)
+            if (frames != null && video.width != 0 && video.height != 0) {
+                val serial = frames.serial
+                if (serial > 0) return Readiness.Ready(frames, serial, video.width, video.height)
+            }
             return if (player.playerError != null) Readiness.Failed else Readiness.Waiting
         }
 
@@ -196,26 +212,20 @@ internal class BlizzardPlayback private constructor(context: Context) {
         private const val MOVIE = "kailash-blizzard.mp4"
 
         /** The movie's size (both halves, px) and frame rate, as tools/blizzard_android.py writes it. */
-        // TODO: [simplify] Confirm on a phone whether `decoders` is still needed. Media3 1.11.1's bytecode doesn't do
-        //  it for us: MediaCodecVideoRenderer.getDecoderInfos sorts by MediaCodecUtil.getDecoderInfosSortedByFormatSupport,
-        //  whose score is MediaCodecInfo.isFormatFunctionallySupported (MIME type, profile without its level, bit depth:
-        //  not isFormatSupported's size and rate, which only getDecoderInfosSortedByFullFormatSupport, unused there,
-        //  scores), and DefaultRenderersFactory doesn't fall back to the next decoder. So the default plays the first
-        //  H.264 decoder that takes High profile, whatever its limits. If a phone whose hardware decoder stops short of
-        //  1108 × 1206 at 60 fps plays the movie smoothly anyway, drop `decoders`, these three copies of the movie's
-        //  numbers (which go stale silently if the movie is re-encoded), the @OptIn and the README's sentence.
         private const val MOVIE_WIDTH = 1108
         private const val MOVIE_HEIGHT = 1206
-        private const val MOVIE_RATE = 60.0
+        private const val MOVIE_RATE = 30.0
 
         /**
          * The decoders that say they can play the movie's size at its rate first, the rest after, each group in the
-         * system's order: ExoPlayer otherwise takes the first H.264 decoder whatever its limits (a phone's hardware
-         * decoder can stop short of 60 frames a second at this size, where its software one doesn't).
+         * system's order. The snow needs alpha and color in one packed video, wider than either image alone.
          */
         private val decoders = MediaCodecSelector { mimeType, secure, tunneling ->
             val all = MediaCodecUtil.getDecoderInfos(mimeType, secure, tunneling)
-            val (able, rest) = all.partition { it.isVideoSizeAndRateSupportedV21(MOVIE_WIDTH, MOVIE_HEIGHT, MOVIE_RATE) }
+            val (able, rest) = all.partition {
+                // Goldfish reports support for the packed frame, then rejects its H.264 setup data.
+                it.name != "c2.goldfish.h264.decoder" && it.isVideoSizeAndRateSupportedV21(MOVIE_WIDTH, MOVIE_HEIGHT, MOVIE_RATE)
+            }
             able + rest
         }
 
@@ -323,16 +333,17 @@ internal fun BlizzardOverlay(movie: BlizzardPlayback, playback: Playback, mask: 
             val assets = context.applicationContext.assets
             SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, SkyView.Resolution.ARTWORK_1080).apply {
                 frame = {
+                    // Inspect each display tick so decoded frames appear promptly, then skip identical draws.
                     when (val movie = currentMovie.readiness) {
                         BlizzardPlayback.Readiness.Waiting ->
-                            SkyView.Frame(key = null, framesPerSecond = BlizzardWeather.FRAMES_PER_SECOND) { _, _ -> SkyView.Drawn.WAITING }
+                            SkyView.Frame(key = null, framesPerSecond = DISPLAY_RATE) { _, _ -> SkyView.Drawn.WAITING }
                         BlizzardPlayback.Readiness.Failed ->
-                            SkyView.Frame(key = null, framesPerSecond = BlizzardWeather.FRAMES_PER_SECOND) { _, _ -> SkyView.Drawn.FAILED }
+                            SkyView.Frame(key = null, framesPerSecond = DISPLAY_RATE) { _, _ -> SkyView.Drawn.FAILED }
                         is BlizzardPlayback.Readiness.Ready -> {
                             val m = currentMask()
-                            SkyView.Frame(key = null, framesPerSecond = BlizzardWeather.FRAMES_PER_SECOND) { width, height ->
+                            SkyView.Frame(key = movie.serial to m, framesPerSecond = DISPLAY_RATE) { width, height ->
                                 BlizzardOverlay.draw(
-                                    assets, movie.frames, width, height, movie.width / 2f, movie.height.toFloat(), m,
+                                    assets, movie.frames, movie.serial, width, height, movie.width / 2f, movie.height.toFloat(), m,
                                 )
                             }
                         }
@@ -344,6 +355,8 @@ internal fun BlizzardOverlay(movie: BlizzardPlayback, playback: Playback, mask: 
         update = { it.playback = playback },
     )
 }
+
+private const val DISPLAY_RATE = 60
 
 internal object BlizzardOverlay {
     /** The feather's place: how far the snow has entered (0 … 1) and how far it has left (0 … 1). */
@@ -361,12 +374,12 @@ internal object BlizzardOverlay {
      * SkyContext.present starts each frame in.
      */
     fun draw(
-        assets: AssetManager, frames: BlizzardPlayback.Frames, width: Int, height: Int, frameWidth: Float,
+        assets: AssetManager, frames: BlizzardPlayback.Frames, serial: Long, width: Int, height: Int, frameWidth: Float,
         frameHeight: Float, mask: Mask,
     ): SkyView.Drawn {
         if (frames.state == BlizzardPlayback.Frames.State.RELEASED) return SkyView.Drawn.FAILED
         val p = made(assets) ?: return SkyView.Drawn.FAILED
-        frames.latch()
+        frames.latch(serial)
         GLES30.glUseProgram(p.name)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, frames.texture)

@@ -69,17 +69,21 @@ void main() {
         skyLight = max(firstReveal * 0.45, fullReveal) * u.stormAmount;
     }
     const vec3 flakeColor = vec3(0.42, 0.59, 0.81);
-    vec3 col = texture(sky, uv).rgb * (1.0 + skyLight * vec3(0.15, 0.26, 0.42)) * u.skyVisibility;
+    vec3 col = u.skyVisibility > 0.0
+        ? texture(sky, uv).rgb * (1.0 + skyLight * vec3(0.15, 0.26, 0.42)) * u.skyVisibility
+        : vec3(0.0);
 
     // At rest the painted stars twinkle softly. During the storm their brighter glints come from Blender.
     vec3 starlight = vec3(0.0);
-    vec4 st = texture(stars, uv);
-    if (st.a > 0.0) {
-        float pace = 0.15 + 0.35 * fract(st.a * 7.13);
-        float n = 0.75 * noise(vec2(u.clock * pace, st.a * 211.0))
-            + 0.25 * noise(vec2(u.clock * pace * 2.3, st.a * 97.0));
-        float blend = playPass ? smoothstep(0.0, 0.65, t) * atlasBlend * u.stormAmount : 0.0;
-        starlight = st.rgb * mix(0.08 + 3.2 * n * n, 0.80 + 0.6 * skyLight, blend) * u.starVisibility;
+    if (u.starVisibility > 0.0) {
+        vec4 st = texture(stars, uv);
+        if (st.a > 0.0) {
+            float pace = 0.15 + 0.35 * fract(st.a * 7.13);
+            float n = 0.75 * noise(vec2(u.clock * pace, st.a * 211.0))
+                + 0.25 * noise(vec2(u.clock * pace * 2.3, st.a * 97.0));
+            float blend = playPass ? smoothstep(0.0, 0.65, t) * atlasBlend * u.stormAmount : 0.0;
+            starlight = st.rgb * mix(0.08 + 3.2 * n * n, 0.80 + 0.6 * skyLight, blend) * u.starVisibility;
+        }
     }
 
     // ---- Shiva, as much as he is there now, through the user's frames: not there (0), faint (1), clearer (2), full (3);
@@ -120,6 +124,12 @@ void main() {
         }
     } else {
         col += starlight;
+    }
+
+    // Outside the opening crown only the sky shows. There is no mountain, drift, or mist to shade here.
+    if (terrain == 0.0 && snowAmount == 0.0) {
+        fragColor = vec4(col + (hash(sp) - 0.5) / 255.0 * coverage, coverage);
+        return;
     }
 
     vec3 snowLight = stormLight * (0.95 * snowAmount);

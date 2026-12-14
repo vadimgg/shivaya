@@ -18,6 +18,11 @@ void main() {
     vec2 pos = vec2(gl_FragCoord.x, float(textureSize(scene, 0).y) - gl_FragCoord.y);
     vec2 uv = pos * b.texel;
     vec4 base = texelFetch(scene, ivec2(pos), 0);
+    // Bloom is clipped to the reveal coverage. A transparent pixel needs no bloom samples.
+    if (base.a == 0.0) {
+        fragColor = vec4(0.0);
+        return;
+    }
     vec3 col = base.rgb;
     vec3 glow = BLOOM_NEAR * texture(near, uv).rgb + BLOOM_FAR * texture(far, uv).rgb;
     col *= 1.0 - BLOOM_DIM * saturate(dot(glow, vec3(0.3, 0.5, 0.2)) * 2.0);

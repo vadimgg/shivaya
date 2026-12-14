@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.5] — 2026-12-14
+
+Smoother Android transitions between Aum Namah Shivaya and Shiva Shiva.
+
+- Shiva Shiva to Aum Namah Shivaya presents newly decoded snow frames as they arrive and stops compositing Kailash once Aum covers it. The Android snow clip is about 2 MB smaller.
+- Aum Namah Shivaya to Shiva Shiva prepares the first Kailash frame before the drop and skips shading scenery and bloom outside the visible reveal.
+
 ## [0.1.0-beta.4] — 2026-12-14
 
 Playback polish on iOS and Android, with faster Android Settings and count editing.

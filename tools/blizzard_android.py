@@ -4,8 +4,8 @@
 iOS plays the snow as HEVC with an alpha channel over the two skies (BlizzardPlayback). Android's decoders can't read
 HEVC's alpha layer, so here the movie is written again as plain H.264 (High profile, yuv420p, BT.709, limited range)
 with its colour and its alpha side by side: the colour in the left half, the alpha as grey in the right, each half the
-movie's own size, at the same frame rate and for the same duration. Android's BlizzardOverlay samples both halves and
-puts them back together (blizzardFragment.frag).
+movie's own size, at 30 fps for Android's snow overlay. The clip plays for the same amount of time to within one
+output frame. Android's BlizzardOverlay samples both halves and puts them back together (blizzardFragment.frag).
 
 The colour is stored premultiplied, as the movie holds it: its HEVC alpha layer comes from VideoToolbox, whose frames
 ffmpeg decodes as premultiplied RGBA (at 1.6 s the frame's colour averages 80 at an average alpha of 161 as decoded;
@@ -25,6 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "shared/chant-assets/kailash-blizzard.mov"
 TARGET = ROOT / "shared/chant-assets/kailash-blizzard.mp4"
+FRAME_RATE = 30
+SAMPLE = f"fps={FRAME_RATE}"
 
 
 def probe(path: Path) -> dict:
@@ -41,7 +43,7 @@ def source_means(path: Path, width: int, height: int) -> list[tuple[float, float
     """The movie's mean grey (premultiplied, as decoded) and mean alpha (0 … 1) in each frame (every 16th pixel)."""
     frame = width * height * 4
     raw = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+        ["ffmpeg", "-v", "error", "-i", str(path), "-vf", SAMPLE, "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
         check=True, capture_output=True,
     ).stdout
     means = []
@@ -74,10 +76,9 @@ def halves_means(path: Path, width: int, height: int) -> list[tuple[float, float
 
 
 def make() -> None:
-    source = probe(SOURCE)
     # the colour as decoded (premultiplied), the alpha as grey, side by side; then BT.709 limited-range 4:2:0
     graph = (
-        "[0:v]format=rgba,split[c][a];"
+        f"[0:v]{SAMPLE},format=rgba,split[c][a];"
         "[c]format=gbrp[colour];"
         "[a]alphaextract,format=gbrp[alpha];"
         "[colour][alpha]hstack=inputs=2,"
@@ -86,7 +87,7 @@ def make() -> None:
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-i", str(SOURCE), "-filter_complex", graph, "-map", "[v]", "-an",
          "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
-         "-r", source["r_frame_rate"], "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
          "-color_range", "tv", "-movflags", "+faststart", str(TARGET)],
         check=True,
     )
@@ -99,14 +100,16 @@ def check() -> None:
     problems = []
     if (int(target["width"]), int(target["height"])) != (2 * w, h):
         problems.append(f"size {target['width']}×{target['height']}, not {2 * w}×{h}")
-    if target["r_frame_rate"] != source["r_frame_rate"]:
-        problems.append(f"frame rate {target['r_frame_rate']}, not {source['r_frame_rate']}")
-    if target["nb_read_frames"] != source["nb_read_frames"]:
-        problems.append(f"{target['nb_read_frames']} frames, not {source['nb_read_frames']}")
+    if target["r_frame_rate"] != f"{FRAME_RATE}/1":
+        problems.append(f"frame rate {target['r_frame_rate']}, expected {FRAME_RATE}")
+    if abs(float(target["duration"]) - float(source["duration"])) > 1 / FRAME_RATE:
+        problems.append(f"duration {target['duration']} s differs from the source {source['duration']} s")
     if (target["codec_name"], target["profile"], target["pix_fmt"]) != ("h264", "High", "yuv420p"):
         problems.append(f"{target['codec_name']} {target['profile']} {target['pix_fmt']}, not h264 High yuv420p")
     movie = source_means(SOURCE, w, h)
     carried = halves_means(TARGET, 2 * w, h)
+    if len(carried) != len(movie):
+        problems.append(f"{len(carried)} frames, expected {len(movie)} at {FRAME_RATE} fps")
     alpha = [m[1] for m in movie]
     if min(alpha) > 0.02 or max(alpha) < 0.2 or max(alpha) > 0.98:
         problems.append(f"the source's alpha didn't decode: its mean runs {min(alpha):.3f} … {max(alpha):.3f}")

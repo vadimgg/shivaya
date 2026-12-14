@@ -31,6 +31,11 @@ float blizzardFeather(vec2 uv, float entrance, float departure) {
 void main() {
     vec2 position = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);          // from the top left, as Metal's
     vec2 uv = clamp(position / max(size, vec2(1.0)), 0.0, 1.0);
+    float feather = entrance >= 1.0 && departure <= 0.0 ? 1.0 : blizzardFeather(uv, entrance, departure);
+    if (feather <= 0.0) {
+        fragColor = vec4(0.0);
+        return;
+    }
     // aspect fill, centred (AVLayerVideoGravity.resizeAspectFill): 0 … 1 across the frame, from its top left
     float scale = max(size.x / frame.x, size.y / frame.y);
     vec2 f = (position - 0.5 * (size - frame * scale)) / (frame * scale);
@@ -39,7 +44,6 @@ void main() {
     float v = 1.0 - clamp(f.y, 0.0, 1.0);
     vec3 colour = texture(movie, (transform * vec4(u, v, 0.0, 1.0)).xy).rgb;
     float alpha = clamp(texture(movie, (transform * vec4(u + 0.5, v, 0.0, 1.0)).xy).g, 0.0, 1.0);
-    float feather = blizzardFeather(uv, entrance, departure);
     // (no colour brighter than its alpha, whatever the compression left: still a premultiplied value)
     fragColor = vec4(min(clamp(colour, 0.0, 1.0), vec3(alpha)), alpha) * feather;
 }

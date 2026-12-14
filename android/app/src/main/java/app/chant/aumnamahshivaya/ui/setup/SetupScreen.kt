@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -254,11 +255,22 @@ internal fun SetupScreen(
             null -> Unit
         }
     }
+    var warmCrown by remember { mutableStateOf(false) }
     LaunchedEffect(chant, change.isActive) {
-        // Prepare the reverse direction after the crown reveal, away from its first frame.
-        if (chant != Chant.SHIVA_SHIVA || change.isActive) return@LaunchedEffect
-        delay(250)
-        if (controls.phase.value is ChantSession.Phase.Setup) change.prepareSnow()
+        warmCrown = false
+        if (change.isActive) return@LaunchedEffect
+        when (chant) {
+            Chant.AUM_NAMAH_SHIVAYA -> {
+                // Prime the transparent surface and bloom targets once, ahead of the first drop.
+                delay(1_000)
+                if (controls.phase.value is ChantSession.Phase.Setup) warmCrown = true
+            }
+            Chant.SHIVA_SHIVA -> {
+                // Prepare the reverse direction after the crown reveal, away from its first frame.
+                delay(250)
+                if (controls.phase.value is ChantSession.Phase.Setup) change.prepareSnow()
+            }
+        }
     }
     // Shiva's storm, held while its start screen shows so its session begins with it (StormAtlasStore)
     rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off && !change.isActive)
@@ -279,7 +291,7 @@ internal fun SetupScreen(
 
     // the lettering takes the chant's tones, eased to the other's as it changes (iOS: withAnimation on ChantSwitch's tone)
     val ink = animateInk(change.tone, seconds = 2 * change.effect.titlePace)
-    CompositionLocalProvider(LocalInk provides ink) {
+    CompositionLocalProvider(LocalInk provides InkPalette.of(change.tone)) {
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
             val titleTop = Stage.y(Stage.Setup.titleY, maxHeight)
             val screen = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -289,7 +301,7 @@ internal fun SetupScreen(
             // The panels sit over a dark veil. Hold the painting there so the UI has the frame budget.
             val panelMounted = settings != SettingsOverlay.HIDDEN || countPanel != CountPanel.Closed
             val backdropPlayback = if (panelMounted) Playback.PAUSED else skyPlayback
-            Backdrop(change, aum, screen, waveOrigin, backdropPlayback) {
+            Backdrop(change, aum, screen, waveOrigin, backdropPlayback, warmCrown) {
                 // where the drop gathers, in the painting's image px: just beneath the title's foot
                 val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
                 KindleRenderer.imageY(aum, y.toDouble(), Stage.kindleY)
@@ -303,7 +315,7 @@ internal fun SetupScreen(
             }
 
             TitleAndPlan(
-                setup, controls, change, light, wave, countPanel,
+                setup, controls, change, light, wave, countPanel, ink,
                 titleTop = titleTop, footer = footer, away = away, countAway = countAway, panelMounted = panelMounted,
                 titleBottom = titleBottom, originY = { origin.y },
                 changeChant = ::changeChant, openCountPanel = ::openCountPanel,
@@ -333,16 +345,18 @@ internal fun SetupScreen(
                 )
             }
 
-            SettingsLink(
-                if (linesAway) LinkShows.BACK else LinkShows.SETTINGS,
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = Metrics.footerBottom.dp + bottomInset)
-                    .focusRequester(footerFocus)
-                    .focusable(),
-                enabled = linesAway || !change.isActive,
-                toggle = ::footerLink,
-            )
+            WithAnimatedInk(ink) {
+                SettingsLink(
+                    if (linesAway) LinkShows.BACK else LinkShows.SETTINGS,
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = Metrics.footerBottom.dp + bottomInset)
+                        .focusRequester(footerFocus)
+                        .focusable(),
+                    enabled = linesAway || !change.isActive,
+                    toggle = ::footerLink,
+                )
+            }
         }
     }
 }
@@ -392,6 +406,7 @@ private fun TitleAndPlan(
     light: StartScreenLight,
     wave: ChantChange,
     countPanel: CountPanel,
+    ink: State<InkPalette>,
     titleTop: Dp,
     footer: Dp,
     away: SettingsMotion.Way,
@@ -456,12 +471,14 @@ private fun TitleAndPlan(
                     Failure(setup.readiness)
                 }
                 Spacer(Modifier.height(Metrics.controlsGap.dp))
-                BeginButton(
-                    lit = { lights.begin.value },
-                    enabled = setup.readiness is Readiness.Ready && !change.beginBlocked,
-                    onClick = { if (!change.beginBlocked) controls.begin() },
-                    Modifier.settingsAway(away, fromButton = 0),
-                )
+                WithAnimatedInk(ink) {
+                    BeginButton(
+                        lit = { lights.begin.value },
+                        enabled = setup.readiness is Readiness.Ready && !change.beginBlocked,
+                        onClick = { if (!change.beginBlocked) controls.begin() },
+                        Modifier.settingsAway(away, fromButton = 0),
+                    )
+                }
             }
         }
         // the thread of light the drops are drawn down, from the title's letters to where they gather
@@ -486,19 +503,45 @@ private fun waveOrigin(aum: AumTuning, screen: Size): Offset {
 
 /**
  * The pictures drawn, each a chant's (`Picture`): the chant's, or both while one gives way to the other (ChantSwitch's
- * `pictures`), Aum's showing through the snow as it thickens when the snow carries the change (`blizzardReveal`).
+ * `pictures`), Aum's showing through the snow as it thickens when the snow carries the change (`snowBackdropReveal`).
  * `dropTop` gives where Aum's drops gather (image px).
  */
 @Composable
 private fun Backdrop(
-    change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, playback: Playback, dropTop: () -> Double,
+    change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, playback: Playback, warmCrown: Boolean,
+    dropTop: () -> Double,
 ) {
-    for (chant in change.pictures) key(chant) {
-        val weather = if (change.isSnowing && chant == Chant.AUM_NAMAH_SHIVAYA) BlizzardWeather.Weather.SNOWING
-        else BlizzardWeather.Weather.CLEAR
-        Box(Modifier.fillMaxSize().blizzardReveal(change.blizzard, weather)) {
-            val picturePlayback = if (playback == Playback.PLAYING) change.picturePlayback(chant) else playback
-            Picture(chant, change, aum, screen, origin, picturePlayback, dropTop)
+    val snow = change.blizzard.takeIf { change.isSnowing }
+    val frame = frameTime(paused = snow == null, minimumInterval = 1.0 / BlizzardWeather.FRAMES_PER_SECOND)
+    val aumReveal by remember(snow, frame) {
+        derivedStateOf {
+            frame.value
+            if (snow != null) snowBackdropReveal(snow.elapsed) else 1f
+        }
+    }
+    val warming = warmCrown && !change.isActive && change.chant == Chant.AUM_NAMAH_SHIVAYA
+    val pictures = if (warming) listOf(Chant.AUM_NAMAH_SHIVAYA, Chant.SHIVA_SHIVA) else change.pictures
+    for (chant in pictures) key(chant) {
+        val preparing = warming && chant == Chant.SHIVA_SHIVA
+        val mask = when {
+            preparing -> Modifier.graphicsLayer { alpha = 0f }
+            snow == null -> Modifier
+            else -> Modifier.graphicsLayer {
+                // Once Aum is opaque, Kailash can stay mounted but invisible.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+                alpha = when (chant) {
+                    Chant.AUM_NAMAH_SHIVAYA -> aumReveal
+                    Chant.SHIVA_SHIVA -> if (aumReveal >= 1f) 0f else 1f
+                }
+            }
+        }
+        Box(Modifier.fillMaxSize().then(mask)) {
+            val picturePlayback = when {
+                preparing -> Playback.PAUSED
+                playback == Playback.PLAYING -> change.picturePlayback(chant)
+                else -> playback
+            }
+            Picture(chant, change, aum, screen, origin, picturePlayback, preparing, dropTop)
         }
     }
 }
@@ -509,7 +552,8 @@ private fun Backdrop(
  */
 @Composable
 private fun Picture(
-    chant: Chant, change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, playback: Playback, dropTop: () -> Double,
+    chant: Chant, change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, playback: Playback, preparing: Boolean,
+    dropTop: () -> Double,
 ) {
     when (chant) {
         Chant.AUM_NAMAH_SHIVAYA -> KindleSky(
@@ -522,8 +566,9 @@ private fun Picture(
         }
         Chant.SHIVA_SHIVA -> ShivaBackdrop(playback = playback, resolution = SkyView.Resolution.ARTWORK_1080) {
             val now = frameSeconds()
-            val reveal = change.crownRevealAt?.let {
-                ChantChange(since = now - it, size = screen, origin = origin, effect = ChantChange.Effect.CROWN).kailashReveal
+            val since = if (preparing) 0.0 else change.crownRevealAt?.let { now - it }
+            val reveal = since?.let {
+                ChantChange(since = it, size = screen, origin = origin, effect = ChantChange.Effect.CROWN).kailashReveal
             }
             MeditationSky.State(light = KailashLight.startScreen.copy(gust = change.gustAge(now)), reveal = reveal)
         }
@@ -532,14 +577,22 @@ private fun Picture(
 
 /** The lettering's tones easing to `chant`'s over `seconds` (iOS: the ink, animated as ChantSwitch's tone changes). */
 @Composable
-private fun animateInk(chant: Chant, seconds: Double): InkPalette {
+private fun animateInk(chant: Chant, seconds: Double): State<InkPalette> {
     val target = InkPalette.of(chant)
     val spec = easeInOut<Color>(seconds)
-    val accent by animateColorAsState(target.accent, spec, label = "accent")
-    val light by animateColorAsState(target.light, spec, label = "light")
-    val glint by animateColorAsState(target.glint, spec, label = "glint")
-    val ring by animateColorAsState(target.ring, spec, label = "ring")
-    return InkPalette(accent, light, glint, ring)
+    val accent = animateColorAsState(target.accent, spec, label = "accent")
+    val light = animateColorAsState(target.light, spec, label = "light")
+    val glint = animateColorAsState(target.glint, spec, label = "glint")
+    val ring = animateColorAsState(target.ring, spec, label = "ring")
+    return remember(accent, light, glint, ring) {
+        derivedStateOf { InkPalette(accent.value, light.value, glint.value, ring.value) }
+    }
+}
+
+/** Only Begin and the footer follow the interpolated palette. The backdrops and already-colored titles stay out of it. */
+@Composable
+private fun WithAnimatedInk(ink: State<InkPalette>, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalInk provides ink.value, content = content)
 }
 
 /** How a control's words change as the wave reaches it (`atY`, a fraction of the screen): they cross over in its light. */
