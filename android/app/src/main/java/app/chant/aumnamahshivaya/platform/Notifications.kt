@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.chant.aumnamahshivaya.R
@@ -50,8 +51,19 @@ internal object Notifications {
         )
     }
 
-    /** Whether the listener lets `channel` show: notifications on for the app and the channel not turned off. */
+    /** The notifications' small icon: the app's own, Android's alone (its themed layer too). */
+    const val SMALL_ICON = R.drawable.ic_notification
+
+    /** A notification in `channel` with the app's small icon, for the caller to fill in. */
+    fun builder(context: Context, channel: Channel): NotificationCompat.Builder =
+        NotificationCompat.Builder(context, channel.id).setSmallIcon(SMALL_ICON)
+
+    /**
+     * Whether the listener lets `channel` show: notifications on for the app and the channel not turned off. The
+     * channel is made first, so that its settings (kept by Android once it has been made) can be read.
+     */
     fun shown(context: Context, channel: Channel): Boolean {
+        ensure(context, channel)
         val manager = NotificationManagerCompat.from(context)
         return manager.areNotificationsEnabled() &&
             manager.getNotificationChannelCompat(channel.id)?.importance != NotificationManagerCompat.IMPORTANCE_NONE

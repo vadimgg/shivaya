@@ -1,10 +1,7 @@
 package app.chant.aumnamahshivaya.graphics
 
-import android.content.res.AssetManager
-import app.chant.aumnamahshivaya.chant.ReadOnce
+import app.chant.aumnamahshivaya.chant.TuningFile
 import app.chant.aumnamahshivaya.chant.doubles
-import app.chant.aumnamahshivaya.chant.json
-import app.chant.aumnamahshivaya.chant.readJson
 import org.json.JSONObject
 
 /**
@@ -63,25 +60,16 @@ internal data class AumTuning(
         val restingRise: Double,
     )
 
-    companion object {
-        private val current = ReadOnce(::load)
-
-        /**
-         * aum.json from the app's assets, read once for the whole app (iOS: AumTuning.current), by whichever asks first:
-         * the service, loading the timings, or a sky. Null if missing or malformed.
-         */
-        fun current(assets: AssetManager): AumTuning? = current.get(assets)
-
-        /** aum.json from the app's assets (staged from shared/chant-assets); null if missing or malformed. */
-        fun load(assets: AssetManager): AumTuning? = assets.json("aum.json", ::read)
-
+    /**
+     * aum.json (staged from shared/chant-assets), read once for the whole app (iOS: AumTuning.current), by whichever
+     * asks first: the service, loading the timings, or a sky. Null if missing or malformed.
+     */
+    companion object : TuningFile<AumTuning>("aum.json") {
         /**
          * The canvas, places and timings of aum.json, or null if it is malformed or a place isn't two numbers (as iOS's
          * AumTuning(json:)).
          */
-        fun parse(json: String): AumTuning? = readJson(json, ::read)
-
-        private fun read(file: JSONObject): AumTuning? {
+        override fun read(file: JSONObject): AumTuning? {
             val t = file.getJSONObject("timings")
             val tuning = AumTuning(
                 canvas = file.getJSONArray("canvas").doubles(),

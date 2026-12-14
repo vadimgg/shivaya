@@ -66,13 +66,11 @@ internal class ShivaLyricRenderer private constructor(
         GLES30.glUniform4f(location, color.red, color.green, color.blue, color.alpha)
 
     companion object {
-        private val lyric = GlOnce<ShivaLyricRenderer>()
-
         /** The lyric's shader and masks, made once on the GL thread; null if the shader doesn't build. */
         fun made(
             assets: AssetManager, image: MantraAtlas.GlowImage, split: Double, light: Color, accent: Color,
         ): ShivaLyricRenderer? =
-            lyric.get {
+            Skies.lyric.get {
                 val program = SkyContext.skyProgram(assets, "kindleVertex.vert", "shivaLyric.frag")
                 if (program == null) Log.e(TAG, "shivaLyric doesn't build: Shiva's words aren't shown")
                 program?.let {

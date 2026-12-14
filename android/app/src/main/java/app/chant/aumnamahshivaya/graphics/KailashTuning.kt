@@ -1,11 +1,8 @@
 package app.chant.aumnamahshivaya.graphics
 
-import android.content.res.AssetManager
-import app.chant.aumnamahshivaya.chant.ReadOnce
+import app.chant.aumnamahshivaya.chant.TuningFile
 import app.chant.aumnamahshivaya.chant.doubles
 import app.chant.aumnamahshivaya.chant.ints
-import app.chant.aumnamahshivaya.chant.json
-import app.chant.aumnamahshivaya.chant.readJson
 import org.json.JSONObject
 
 /**
@@ -59,25 +56,16 @@ internal data class KailashTuning(
         val chromaSize: Pair<Int, Int> get() = 2 * chromaTile[0] * columns to chromaTile[1] * rows
     }
 
-    companion object {
-        private val current = ReadOnce(::load)
-
-        /**
-         * kailash.json from the app's assets, read once for the whole app (iOS: KailashTuning.current), by whichever
-         * asks first; null if missing or malformed.
-         */
-        fun current(assets: AssetManager): KailashTuning? = current.get(assets)
-
-        /** kailash.json from the app's assets (staged from shared/chant-assets); null if missing or malformed. */
-        fun load(assets: AssetManager): KailashTuning? = assets.json("kailash.json", ::read)
-
+    /**
+     * kailash.json (staged from shared/chant-assets), read once for the whole app (iOS: KailashTuning.current), by
+     * whichever asks first; null if missing or malformed.
+     */
+    companion object : TuningFile<KailashTuning>("kailash.json") {
         /**
          * kailash.json's numbers, or null if it is malformed, a place or a tile isn't two numbers, or there are no
          * awareness steps (as iOS's KailashTuning(json:)).
          */
-        fun parse(json: String): KailashTuning? = readJson(json, ::read)
-
-        private fun read(file: JSONObject): KailashTuning? {
+        override fun read(file: JSONObject): KailashTuning? {
             val awareness = file.getJSONObject("awareness")
             val storm = file.getJSONObject("storm")
             val tuning = KailashTuning(

@@ -8,16 +8,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.chant.aumnamahshivaya.animation.frameTime
 import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.chant.Playback
@@ -102,36 +97,24 @@ private fun DrawScope.drawEdgeFlakes(t: Double) {
  */
 @Composable
 internal fun BlizzardOverlay(movie: BlizzardPlayback, playback: Playback, mask: () -> BlizzardOverlay.Mask) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val currentMask by rememberUpdatedState(mask)
-    val currentMovie by rememberUpdatedState(movie)
-    AndroidView(
-        factory = { context ->
-            val assets = context.applicationContext.assets
-            // The soft snow overlays two live scenes. A smaller buffer saves fill rate in the crossfade.
-            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, SkyView.Resolution.ARTWORK_720).apply {
-                frame = {
-                    // Inspect each display tick so decoded frames appear promptly, then skip identical draws.
-                    when (val movie = currentMovie.readiness) {
-                        BlizzardPlayback.Readiness.Waiting ->
-                            SkyView.Frame(key = null, framesPerSecond = DISPLAY_RATE) { _, _ -> SkyView.Drawn.WAITING }
-                        BlizzardPlayback.Readiness.Failed ->
-                            SkyView.Frame(key = null, framesPerSecond = DISPLAY_RATE) { _, _ -> SkyView.Drawn.FAILED }
-                        is BlizzardPlayback.Readiness.Ready -> {
-                            val m = currentMask()
-                            SkyView.Frame(key = movie.serial to m, framesPerSecond = DISPLAY_RATE) { width, height ->
-                                BlizzardOverlay.draw(
-                                    assets, movie.frames, movie.serial, width, height, movie.width / 2f, movie.height.toFloat(), m,
-                                )
-                            }
-                        }
-                    }
+    // The soft snow overlays two live scenes. A smaller buffer saves fill rate in the crossfade.
+    SkyViewHost(playback, opacity = SkyView.Opacity.TRANSLUCENT, resolution = SkyView.Resolution.ARTWORK_720) { app ->
+        // Inspect each display tick so decoded frames appear promptly, then skip identical draws.
+        when (val ready = movie.readiness) {
+            BlizzardPlayback.Readiness.Waiting ->
+                SkyView.Frame(key = null, framesPerSecond = DISPLAY_RATE) { _, _ -> SkyView.Drawn.WAITING }
+            BlizzardPlayback.Readiness.Failed ->
+                SkyView.Frame(key = null, framesPerSecond = DISPLAY_RATE) { _, _ -> SkyView.Drawn.FAILED }
+            is BlizzardPlayback.Readiness.Ready -> {
+                val m = mask()
+                SkyView.Frame(key = ready.serial to m, framesPerSecond = DISPLAY_RATE) { width, height ->
+                    BlizzardOverlay.draw(
+                        app.assets, ready.frames, ready.serial, width, height, ready.width / 2f, ready.height.toFloat(), m,
+                    )
                 }
             }
-        },
-        modifier = Modifier.fillMaxSize(),
-        update = { it.playback = playback },
-    )
+        }
+    }
 }
 
 private const val DISPLAY_RATE = 60
@@ -140,11 +123,24 @@ internal object BlizzardOverlay {
     /** The feather's place: how far the snow has entered (0 … 1) and how far it has left (0 … 1). */
     data class Mask(val entrance: Float, val departure: Float)
 
-    /** The overlay's program, made on the GL thread the first time the overlay draws. */
-    private val program = GlOnce<SkyProgram>()
+    /** blizzardFragment's program and its uniforms' locations, looked up once, with its sampler pointed at unit 0 once. */
+    internal class Program(val program: SkyProgram) {
+        val transform = program.location("transform")
+        val size = program.location("size")
+        val frame = program.location("frame")
+        val entrance = program.location("entrance")
+        val departure = program.location("departure")
 
-    private fun made(assets: AssetManager): SkyProgram? = program.get {
-        SkyContext.program(assets, "kailashVertex.vert", "blizzardFragment.frag")?.let(::SkyProgram)
+        init {
+            GLES30.glUseProgram(program.name)
+            program.sampler("movie", 0)
+            GLES30.glUseProgram(0)
+        }
+    }
+
+    /** The overlay's program, made on the GL thread the first time the overlay draws (Skies.blizzard). */
+    private fun made(assets: AssetManager): Program? = Skies.blizzard.get {
+        SkyContext.skyProgram(assets, "kailashVertex.vert", "blizzardFragment.frag")?.let(::Program)
     }
 
     /**
@@ -158,15 +154,14 @@ internal object BlizzardOverlay {
         if (frames.state == BlizzardFrames.State.RELEASED) return SkyView.Drawn.FAILED
         val p = made(assets) ?: return SkyView.Drawn.FAILED
         frames.latch(serial)
-        GLES30.glUseProgram(p.name)
+        GLES30.glUseProgram(p.program.name)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, frames.texture)
-        GLES30.glUniform1i(p["movie"], 0)
-        GLES30.glUniformMatrix4fv(p["transform"], 1, false, frames.transform, 0)
-        GLES30.glUniform2f(p["size"], width.toFloat(), height.toFloat())
-        GLES30.glUniform2f(p["frame"], frameWidth, frameHeight)
-        GLES30.glUniform1f(p["entrance"], mask.entrance)
-        GLES30.glUniform1f(p["departure"], mask.departure)
+        GLES30.glUniformMatrix4fv(p.transform, 1, false, frames.transform, 0)
+        GLES30.glUniform2f(p.size, width.toFloat(), height.toFloat())
+        GLES30.glUniform2f(p.frame, frameWidth, frameHeight)
+        GLES30.glUniform1f(p.entrance, mask.entrance)
+        GLES30.glUniform1f(p.departure, mask.departure)
         SkyContext.drawFullScreen()
         return SkyView.Drawn.DRAWN
     }

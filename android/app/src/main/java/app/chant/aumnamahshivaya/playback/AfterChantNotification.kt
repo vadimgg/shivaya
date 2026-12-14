@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.util.UnstableApi
-import app.chant.aumnamahshivaya.R
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.platform.Notifications
 import app.chant.aumnamahshivaya.playback.ChantActivityAttributes.ContentState
@@ -31,8 +30,7 @@ internal class AfterChantNotification(
     override fun showEnded(attributes: ChantActivityAttributes, state: ContentState, lingering: Long) {
         val phase = state.phase
         Notifications.post(context, Notifications.Channel.AFTER_CHANT) {
-            NotificationCompat.Builder(context, Notifications.Channel.AFTER_CHANT.id)
-                .setSmallIcon(R.drawable.ic_notification)
+            Notifications.builder(context, Notifications.Channel.AFTER_CHANT)
                 .setContentTitle(attributes.chant.latin)
                 .setContentText(state.line(attributes))
                 .setLargeIcon(artwork(attributes.chant))

@@ -14,7 +14,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.splashscreen.SplashScreenViewProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import app.chant.aumnamahshivaya.graphics.KindleSky
+import app.chant.aumnamahshivaya.chant.Chant
+import app.chant.aumnamahshivaya.graphics.Skies
 import app.chant.aumnamahshivaya.graphics.SkyContext
 import app.chant.aumnamahshivaya.graphics.SkyView
 import app.chant.aumnamahshivaya.platform.isDebuggable
@@ -88,7 +89,7 @@ internal class OpeningModel(application: Application) : AndroidViewModel(applica
         if (application.isDebuggable) {
             SkyContext.build = SkyContext.Build.DEBUGGABLE
         }
-        KindleSky.prepare(application)
+        Skies.prepare(Chant.AUM_NAMAH_SHIVAYA, application)
         val resources = application.resources
         val cold = !opened
         opened = true

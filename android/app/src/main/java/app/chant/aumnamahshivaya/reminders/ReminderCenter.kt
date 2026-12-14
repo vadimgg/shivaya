@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import app.chant.aumnamahshivaya.R
 import app.chant.aumnamahshivaya.platform.AppEntry
 import app.chant.aumnamahshivaya.platform.Notifications
 import app.chant.aumnamahshivaya.reminders.ChantReminder.Answer
@@ -69,8 +68,6 @@ internal class ReminderCenter(
 
     /** Sets the alarm on its way to the first time after `now` that the clock reads `minute`. */
     fun arm(minute: Int, now: Instant) {
-        // made before the first post, so the listener's settings for it can be read (`permission`)
-        Notifications.ensure(context, Notifications.Channel.REMINDER)
         aim(ReminderTrigger.next(minute, now, ZoneId.systemDefault()), now)
     }
 
@@ -110,12 +107,10 @@ internal class ReminderCenter(
      * background does.
      */
     fun post() {
-        Notifications.ensure(context, Notifications.Channel.REMINDER)
         if (permission != Permission.GRANTED || inFront()) return
         val open = AppEntry.REMINDER.pendingIntent(context)
         Notifications.post(context, Notifications.Channel.REMINDER) {
-            NotificationCompat.Builder(context, Notifications.Channel.REMINDER.id)
-                .setSmallIcon(R.drawable.ic_notification)
+            Notifications.builder(context, Notifications.Channel.REMINDER)
                 .setContentTitle("Time to chant")
                 .setContentText("Take a moment for your chant.")
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)

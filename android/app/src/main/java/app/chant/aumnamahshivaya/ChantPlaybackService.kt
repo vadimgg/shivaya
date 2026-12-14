@@ -163,7 +163,7 @@ class ChantPlaybackService : MediaSessionService() {
                 .setChannelName(session.title)
                 .setNotificationId(session.notificationId)
                 .build()
-                .apply { setSmallIcon(R.drawable.ic_notification) },
+                .apply { setSmallIcon(Notifications.SMALL_ICON) },
         )
         systemPlayback = SystemPlayback(player, chantSession, ::artworkBytes)
         mediaSession = MediaSession.Builder(this, systemPlayback)

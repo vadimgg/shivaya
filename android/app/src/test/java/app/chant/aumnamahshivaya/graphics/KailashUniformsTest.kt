@@ -25,7 +25,7 @@ class KailashUniformsTest {
 
     @Test
     fun kailashUIsSetFieldForField() =
-        assertEquals(fields("KailashU"), KailashRenderer.Field.entries.map { it.uniform })
+        assertEquals(fields("KailashU"), KailashRenderer.Field.entries.map { it.name })
 
     @Test
     fun bloomUIsSetFieldForField() =

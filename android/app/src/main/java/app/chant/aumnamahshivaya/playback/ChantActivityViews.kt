@@ -38,14 +38,8 @@ internal fun ContentState.line(attributes: ChantActivityAttributes): String {
     val rounds = roundsLine(attributes)
     return when (phase) {
         is Phase.Chanting -> if (phase.length == null) "$timeLabel · $rounds" else rounds
-        is Phase.Paused -> "${ChantActivityTime.clock(phase.clock)} $timeLabel · $rounds"
+        is Phase.Paused -> "${clock(phase.clock.coerceAtLeast(0.0).roundToLong(), Hours.WHEN_NEEDED)} $timeLabel · $rounds"
         is Phase.Meditating -> "$timeLabel · $rounds"
-        is Phase.Complete -> "${ChantActivityTime.clock(phase.length)} $timeLabel · $rounds"
+        is Phase.Complete -> "${clock(phase.length.coerceAtLeast(0.0).roundToLong(), Hours.WHEN_NEEDED)} $timeLabel · $rounds"
     }
-}
-
-/** The card's time, as iOS's ChantActivityTime: here only its still form, written out. */
-internal object ChantActivityTime {
-    /** "28:14", "1:04:12". */
-    fun clock(seconds: Double): String = clock(seconds.coerceAtLeast(0.0).roundToLong(), Hours.WHEN_NEEDED)
 }

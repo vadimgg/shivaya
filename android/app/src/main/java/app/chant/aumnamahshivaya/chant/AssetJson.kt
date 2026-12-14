@@ -44,3 +44,23 @@ internal class ReadOnce<T : Any>(private val read: (AssetManager) -> T?) {
 
     fun get(assets: AssetManager): T? = value ?: read(assets)?.also { value = it }
 }
+
+/**
+ * A tuning file of the app's assets (staged from shared/chant-assets), read once for the whole app (iOS: a type's
+ * `static let current`): the companion of the type that holds its numbers extends this with the file's `name` and its
+ * `read`, and is asked `current` by whichever needs them first.
+ */
+internal abstract class TuningFile<T : Any>(private val name: String) {
+    private val once = ReadOnce(::load)
+
+    /** The file from the app's assets, read once for the whole app, by whichever asks first; null if missing or malformed. */
+    fun current(assets: AssetManager): T? = once.get(assets)
+
+    private fun load(assets: AssetManager): T? = assets.json(name, ::read)
+
+    /** The file's numbers from its `json` text, or null if it is malformed (as iOS's `init(json:)`). */
+    fun parse(json: String): T? = readJson(json, ::read)
+
+    /** The file's numbers from its object, or null if it is malformed. */
+    protected abstract fun read(file: JSONObject): T?
+}

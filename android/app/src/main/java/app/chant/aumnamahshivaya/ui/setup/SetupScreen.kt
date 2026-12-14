@@ -55,8 +55,7 @@ import app.chant.aumnamahshivaya.graphics.BlizzardPlayback
 import app.chant.aumnamahshivaya.graphics.BlizzardWeather
 import app.chant.aumnamahshivaya.graphics.KailashTuning
 import app.chant.aumnamahshivaya.graphics.KindlePlacement
-import app.chant.aumnamahshivaya.graphics.KindleSky
-import app.chant.aumnamahshivaya.graphics.MeditationSky
+import app.chant.aumnamahshivaya.graphics.Skies
 import app.chant.aumnamahshivaya.graphics.rememberStormAtlas
 import app.chant.aumnamahshivaya.reminders.ChantReminder
 import app.chant.aumnamahshivaya.reminders.ReminderCenter
@@ -225,19 +224,12 @@ internal fun SetupScreen(
         intro?.awaitDone()
         delay(1_000)
         if (controls.phase.value !is ChantSession.Phase.Setup) return@LaunchedEffect
-        when (change.chant) {
-            Chant.AUM_NAMAH_SHIVAYA -> MeditationSky.prepare(context)
-            Chant.SHIVA_SHIVA -> KindleSky.prepare(context)
-        }
+        Skies.prepare(change.chant.other, context)
     }
     // The tap also requests it, in case the change starts before that warmup.
     val from = change.handoff?.from
     LaunchedEffect(from) {
-        when (from) {
-            Chant.SHIVA_SHIVA -> KindleSky.prepare(context)
-            Chant.AUM_NAMAH_SHIVAYA -> MeditationSky.prepare(context)
-            null -> Unit
-        }
+        if (from != null) Skies.prepare(from.other, context)
     }
     var warmCrown by remember { mutableStateOf(false) }
     LaunchedEffect(chant, change.isActive) {

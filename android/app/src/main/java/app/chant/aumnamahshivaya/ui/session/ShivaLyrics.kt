@@ -9,13 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.ChantTimeline
@@ -23,6 +20,7 @@ import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.graphics.MantraAtlas
 import app.chant.aumnamahshivaya.graphics.ShivaLyricRenderer
 import app.chant.aumnamahshivaya.graphics.SkyView
+import app.chant.aumnamahshivaya.graphics.SkyViewHost
 import app.chant.aumnamahshivaya.theme.InkPalette
 import app.chant.aumnamahshivaya.theme.Stage
 import kotlinx.coroutines.Dispatchers
@@ -37,11 +35,9 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ShivaLyrics(timeline: ChantTimeline, playback: Playback, sample: () -> LyricSample) {
     val resources = LocalResources.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mask by produceState(ShivaLyrics.mask) {
         if (value == null) value = withContext(Dispatchers.Default) { ShivaLyrics.drawMask(resources) }
     }
-    val currentSample by rememberUpdatedState(sample)
     // the band the slot rises through: from where it gathers (its rise's start) to where its longest word leaves it
     val lowest = remember(timeline) {
         val longest = timeline.shivaVoiceCues.maxOfOrNull { it.end - it.start } ?: 0.0
@@ -58,37 +54,32 @@ internal fun ShivaLyrics(timeline: ChantTimeline, playback: Playback, sample: ()
         // + offset) × scale
         val bandTop = Stage.y(0.62, maxHeight) + ((lowest - MantraAtlas.baseline) * scale).toFloat().dp
         val bandHeight = ((slotHeight + highest - lowest) * scale).toFloat().dp
-        AndroidView(
-            factory = { context ->
-                val app = context.applicationContext
-                SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT).apply {
-                    frame = {
-                        val now = currentSample()
-                        val release = if (now.animated) ShivaLyrics.echoTime else 0.0
-                        val cue = timeline.shivaWord(at = now.time, release = release)
-                        if (cue == null) {
-                            // nothing but the clear every frame starts from (SkyContext.present)
-                            SkyView.Frame(ShivaLyrics.NoWord, ShivaLyrics.FRAMES_PER_SECOND) { _, _ -> SkyView.Drawn.DRAWN }
-                        } else {
-                            val level = if (now.animated) ShivaLyrics.light(at = now.time, cue = cue) else ShivaLyrics.held
-                            val opacity = now.opacity.toFloat()
-                            SkyView.Frame(if (now.animated) null else opacity, ShivaLyrics.FRAMES_PER_SECOND) { w, h ->
-                                val lyric = ShivaLyrics.made(app.assets, image) ?: return@Frame SkyView.Drawn.FAILED
-                                // the slot's top in the view: its rise from the band's top, at the view's px a point
-                                val pxPerPoint = w / slotWidth
-                                val top = ((level.offset - lowest) * pxPerPoint).toFloat()
-                                lyric.draw(w, h, level.ink, level.glow, level.maskEdge, level.offset, top, opacity)
-                                SkyView.Drawn.DRAWN
-                            }
-                        }
-                    }
-                }
-            },
+        SkyViewHost(
+            playback,
             modifier = Modifier
                 .offset(x = (maxWidth - (slotWidth * scale).dp) / 2, y = bandTop)
                 .size((slotWidth * scale).dp, bandHeight),
-            update = { it.playback = playback },
-        )
+            opacity = SkyView.Opacity.TRANSLUCENT,
+        ) { app ->
+            val now = sample()
+            val release = if (now.animated) ShivaLyrics.echoTime else 0.0
+            val cue = timeline.shivaWord(at = now.time, release = release)
+            if (cue == null) {
+                // nothing but the clear every frame starts from (SkyContext.present)
+                SkyView.Frame(ShivaLyrics.NoWord, ShivaLyrics.FRAMES_PER_SECOND) { _, _ -> SkyView.Drawn.DRAWN }
+            } else {
+                val level = if (now.animated) ShivaLyrics.light(at = now.time, cue = cue) else ShivaLyrics.held
+                val opacity = now.opacity.toFloat()
+                SkyView.Frame(if (now.animated) null else opacity, ShivaLyrics.FRAMES_PER_SECOND) { w, h ->
+                    val lyric = ShivaLyrics.made(app.assets, image) ?: return@Frame SkyView.Drawn.FAILED
+                    // the slot's top in the view: its rise from the band's top, at the view's px a point
+                    val pxPerPoint = w / slotWidth
+                    val top = ((level.offset - lowest) * pxPerPoint).toFloat()
+                    lyric.draw(w, h, level.ink, level.glow, level.maskEdge, level.offset, top, opacity)
+                    SkyView.Drawn.DRAWN
+                }
+            }
+        }
     }
 }
 

@@ -72,15 +72,12 @@ private fun SkyContext.shader(kind: Int, name: String, source: String): Int? {
 }
 
 /**
- * A built program and its uniforms' locations by name ("u.w", "layer[0]", …): looked up by `get` the first time each is
- * set, or by `location` once, as the program is made, for a draw that keeps them (on the GL thread). One GL hasn't kept
- * (the shader doesn't use it) is −1, ignored. With its shaders' text (`source`, SkyContext.skyProgram), a debuggable
- * build checks each name `location` looks up against it.
+ * A built program and its uniforms' locations by name ("u.w", "layer[0]", …): looked up by `location` once, as the
+ * program is made, for a draw that keeps them (on the GL thread). One GL hasn't kept (the shader doesn't use it) is −1,
+ * ignored. With its shaders' text (`source`, SkyContext.skyProgram), a debuggable build checks each name `location`
+ * looks up against it.
  */
 internal class SkyProgram(val name: Int, private val source: String? = null) {
-    private val locations = HashMap<String, Int>()
-    operator fun get(uniform: String): Int = locations.getOrPut(uniform) { GLES30.glGetUniformLocation(name, uniform) }
-
     /**
      * The uniform's location, looked up now. In a debuggable build, a name GL hasn't kept whose parts aren't in the
      * shaders' text at all (misspelt, rather than unused) throws, so the sky that asked for it fails at once.
@@ -100,12 +97,6 @@ internal class SkyProgram(val name: Int, private val source: String? = null) {
         GLES30.glUniform1i(location(sampler), unit)
     }
 
-    /** Binds `texture` to texture unit `unit` and points the sampler `sampler` at it. */
-    fun bind(sampler: String, unit: Int, texture: Int) {
-        SkyContext.bindTexture(unit, texture)
-        GLES30.glUniform1i(get(sampler), unit)
-    }
-
     private companion object {
         val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
     }
@@ -122,6 +113,10 @@ internal class UniformFields<F : Enum<F>>(program: SkyProgram, prefix: String, f
 
     operator fun set(field: F, value: Double) {
         values[field.ordinal] = value.toFloat()
+    }
+
+    operator fun set(field: F, value: Float) {
+        values[field.ordinal] = value
     }
 
     /** Sets the fields' values in the program, which is in use. */

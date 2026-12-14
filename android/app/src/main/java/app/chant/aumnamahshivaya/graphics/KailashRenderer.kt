@@ -19,7 +19,7 @@ import kotlin.math.exp
 internal class KailashRenderer private constructor(
     /** The canvas the layers are drawn on (px, kailash.json's): Kailash.metal's geometry is measured in these. */
     val size: Pair<Double, Double>,
-    private val pipeline: Picture,
+    private val picture: SkyProgram,
     private val bright: Bloom,
     private val blur: Bloom,
     private val compose: Bloom,
@@ -38,46 +38,30 @@ internal class KailashRenderer private constructor(
     }
 
     /**
-     * Kailash.glsl's KailashU, field for field in its order: each set as "u.<uniform>" (KailashUniformsTest checks the
-     * names against the shader's struct).
+     * Kailash.glsl's KailashU, field for field in its order, named as there (KailashUniformsTest checks the names
+     * against the shader's struct).
      */
-    internal enum class Field(val uniform: String) {
-        W("w"), H("h"), OX("ox"), OY("oy"), S("s"), CLOCK("clock"), AWARE("aware"), SHIVA("shiva"),
-        CROWN_X("crownX"), CROWN_Y("crownY"), CROWN_RADIUS("crownRadius"), CROWN_FEATHER("crownFeather"),
-        SKY_VISIBILITY("skyVisibility"), STAR_VISIBILITY("starVisibility"),
-        STORM_TIME("stormTime"), STORM_BEAT("stormBeat"), STORM_AMOUNT("stormAmount"), WIND_PUSH("windPush"), WIND_SWEPT("windSwept"),
-        GUST_AGE("gustAge"), GUST_REACH("gustReach"),
-        STORM_COLUMNS("stormColumns"), STORM_ROWS("stormRows"), STORM_CHROMA("stormChroma"), STORM_BLEND("stormBlend"),
-        STORM_TILE_AX("stormTileAX"), STORM_TILE_AY("stormTileAY"), STORM_TILE_BX("stormTileBX"), STORM_TILE_BY("stormTileBY"),
-        STORM_FRAME_MIX("stormFrameMix"),
+    @Suppress("EnumEntryName")
+    internal enum class Field {
+        w, h, ox, oy, s, clock, aware, shiva,
+        crownX, crownY, crownRadius, crownFeather,
+        skyVisibility, starVisibility,
+        stormTime, stormBeat, stormAmount, windPush, windSwept,
+        gustAge, gustReach,
+        stormColumns, stormRows, stormChroma, stormBlend,
+        stormTileAX, stormTileAY, stormTileBX, stormTileBY,
+        stormFrameMix,
     }
 
     /**
      * kailashFragment and its KailashU (`u`): its locations looked up once, its samplers pointed at their units once
      * (the layers in order, then the storm's two planes), and its values filled each frame into one array.
      */
-    private class Picture(val program: Int) {
-        private val locations = IntArray(Field.entries.size) { location(program, "u." + Field.entries[it].uniform) }
-        private val values = FloatArray(Field.entries.size)
+    private val u = UniformFields(picture, "u", Field.entries)
 
-        init {
-            GLES30.glUseProgram(program)
-            PICTURE_SAMPLERS.forEachIndexed { unit, sampler -> GLES30.glUniform1i(location(program, sampler), unit) }
-        }
-
-        operator fun set(field: Field, value: Double) {
-            values[field.ordinal] = value.toFloat()
-        }
-
-        operator fun set(field: Field, value: Float) {
-            values[field.ordinal] = value
-        }
-
-        /** Sets the values filled (the program in use). */
-        fun upload() {
-            for (i in values.indices) GLES30.glUniform1f(locations[i], values[i])
-        }
-
+    init {
+        GLES30.glUseProgram(picture.name)
+        PICTURE_SAMPLERS.forEachIndexed { unit, sampler -> picture.sampler(sampler, unit) }
     }
 
     /** Kailash.glsl's BloomU, field for field in its order: each set as "b.<uniform>". */
@@ -89,18 +73,18 @@ internal class KailashRenderer private constructor(
      * One of the bloom's programs and its BloomU (`b`): its locations looked up once, its `samplers` pointed at units
      * 0, 1, … once.
      */
-    private class Bloom(val program: Int, samplers: List<String>) {
-        private val locations = IntArray(BloomField.entries.size) { location(program, "b." + BloomField.entries[it].uniform) }
+    private class Bloom(val program: SkyProgram, samplers: List<String>) {
+        private val locations = IntArray(BloomField.entries.size) { program.location("b." + BloomField.entries[it].uniform) }
 
         operator fun get(field: BloomField): Int = locations[field.ordinal]
 
         init {
-            GLES30.glUseProgram(program)
-            samplers.forEachIndexed { unit, sampler -> GLES30.glUniform1i(location(program, sampler), unit) }
+            GLES30.glUseProgram(program.name)
+            samplers.forEachIndexed { unit, sampler -> program.sampler(sampler, unit) }
         }
     }
 
-    private val blurTaps = location(blur.program, "taps[0]")
+    private val blurTaps = blur.program.location("taps[0]")
 
     /** The picture drawn apart and its glow's steps, at one drawable size (made again when it changes). */
     private class Scratch(val scene: SkyTarget, val near: SkyTarget, val nearBlur: SkyTarget, val far: SkyTarget, val farBlur: SkyTarget) {
@@ -180,19 +164,19 @@ internal class KailashRenderer private constructor(
         bloom: Bloom, texelX: Float, texelY: Float, stepX: Float, stepY: Float, source: SkyTarget,
         near: SkyTarget? = null, far: SkyTarget? = null, threshold: Float = 0f, bottomShade: Float = 0f,
     ) {
-        GLES30.glUseProgram(bloom.program)
+        GLES30.glUseProgram(bloom.program.name)
         GLES30.glUniform2f(bloom[BloomField.TEXEL], texelX, texelY)
         GLES30.glUniform2f(bloom[BloomField.STEP], stepX, stepY)
         GLES30.glUniform1f(bloom[BloomField.THRESHOLD], threshold)
         GLES30.glUniform1f(bloom[BloomField.BOTTOM_SHADE], bottomShade)
-        bindTexture(0, source.texture)
-        if (near != null) bindTexture(1, near.texture)
-        if (far != null) bindTexture(2, far.texture)
+        SkyContext.bindTexture(0, source.texture)
+        if (near != null) SkyContext.bindTexture(1, near.texture)
+        if (far != null) SkyContext.bindTexture(2, far.texture)
         SkyContext.drawFullScreen()
     }
 
     private fun blurGlow(texture: SkyTarget, scratch: SkyTarget, kernel: FloatArray) {
-        GLES30.glUseProgram(blur.program)
+        GLES30.glUseProgram(blur.program.name)
         GLES30.glUniform2fv(blurTaps, kernel.size / 2, kernel, 0)
         scratch.begin()
         run(blur, scratch.texelX, scratch.texelY, texture.texelX, 0f, texture)
@@ -208,56 +192,49 @@ internal class KailashRenderer private constructor(
         val atlasTime = storm?.atlasTime ?: 0.0
         val beat = atlasTime - (clip?.leadIn ?: 0.0)
         val wind = if (storm == null) ShivaWind.calm else ShivaWind.at(beat, storm.phraseIndex)
-        val u = pipeline
-        u[Field.W] = w
-        u[Field.H] = h
-        u[Field.OX] = w / 2 - size.first / 2 * s
-        u[Field.OY] = 0.0
-        u[Field.S] = s
-        u[Field.CLOCK] = clock % 3600
-        u[Field.AWARE] = light.aware
-        u[Field.SHIVA] = light.shiva
-        u[Field.CROWN_X] = reveal?.origin?.x ?: 0f
-        u[Field.CROWN_Y] = reveal?.origin?.y ?: 0f
-        u[Field.CROWN_RADIUS] = reveal?.radius ?: 0f
-        u[Field.CROWN_FEATHER] = reveal?.feather ?: 0f
-        u[Field.SKY_VISIBILITY] = reveal?.sky ?: 1f
-        u[Field.STAR_VISIBILITY] = reveal?.stars ?: 1f
-        u[Field.STORM_TIME] = storm?.time ?: 0.0
-        u[Field.STORM_BEAT] = beat
-        u[Field.STORM_AMOUNT] = storm?.amount ?: 0.0
-        u[Field.WIND_PUSH] = wind.push
-        u[Field.WIND_SWEPT] = wind.swept
-        u[Field.GUST_AGE] = light.gust
-        u[Field.GUST_REACH] = if (light.gust >= 0) ShivaGusts.reach(age = light.gust) else -1.0
+        u[Field.w] = w
+        u[Field.h] = h
+        u[Field.ox] = w / 2 - size.first / 2 * s
+        u[Field.oy] = 0.0
+        u[Field.s] = s
+        u[Field.clock] = clock % 3600
+        u[Field.aware] = light.aware
+        u[Field.shiva] = light.shiva
+        u[Field.crownX] = reveal?.origin?.x ?: 0f
+        u[Field.crownY] = reveal?.origin?.y ?: 0f
+        u[Field.crownRadius] = reveal?.radius ?: 0f
+        u[Field.crownFeather] = reveal?.feather ?: 0f
+        u[Field.skyVisibility] = reveal?.sky ?: 1f
+        u[Field.starVisibility] = reveal?.stars ?: 1f
+        u[Field.stormTime] = storm?.time ?: 0.0
+        u[Field.stormBeat] = beat
+        u[Field.stormAmount] = storm?.amount ?: 0.0
+        u[Field.windPush] = wind.push
+        u[Field.windSwept] = wind.swept
+        u[Field.gustAge] = light.gust
+        u[Field.gustReach] = if (light.gust >= 0) ShivaGusts.reach(age = light.gust) else -1.0
         val columns = clip?.columns ?: 1
         val last = (clip?.frames ?: 1) - 1
         val frame = (atlasTime * (clip?.fps ?: 1.0)).coerceIn(0.0, last.toDouble())
         val first = frame.toInt()
         val next = minOf(first + 1, last)
-        u[Field.STORM_COLUMNS] = columns.toDouble()
-        u[Field.STORM_ROWS] = (clip?.rows ?: 1).toDouble()
-        u[Field.STORM_CHROMA] = if (atlas?.chroma == null) 0.0 else 1.0
-        u[Field.STORM_BLEND] = if (clip == null) 0.0 else {
+        u[Field.stormColumns] = columns.toDouble()
+        u[Field.stormRows] = (clip?.rows ?: 1).toDouble()
+        u[Field.stormChroma] = if (atlas?.chroma == null) 0.0 else 1.0
+        u[Field.stormBlend] = if (clip == null) 0.0 else {
             smoothstep(0.0, 3.15, atlasTime) * (1 - smoothstep(clip.length - 0.72, clip.length - 0.04, atlasTime))
         }
-        u[Field.STORM_TILE_AX] = (first % columns).toDouble()
-        u[Field.STORM_TILE_AY] = (first / columns).toDouble()
-        u[Field.STORM_TILE_BX] = (next % columns).toDouble()
-        u[Field.STORM_TILE_BY] = (next / columns).toDouble()
-        u[Field.STORM_FRAME_MIX] = frame - first
-        GLES30.glUseProgram(u.program)
+        u[Field.stormTileAX] = (first % columns).toDouble()
+        u[Field.stormTileAY] = (first / columns).toDouble()
+        u[Field.stormTileBX] = (next % columns).toDouble()
+        u[Field.stormTileBY] = (next / columns).toDouble()
+        u[Field.stormFrameMix] = frame - first
+        GLES30.glUseProgram(picture.name)
         u.upload()
-        for (i in textures.indices) bindTexture(i, textures[i])
-        bindTexture(LAYERS.size, atlas?.blue ?: textures[0])
-        bindTexture(LAYERS.size + 1, atlas?.chroma ?: textures[0])
+        for (i in textures.indices) SkyContext.bindTexture(i, textures[i])
+        SkyContext.bindTexture(LAYERS.size, atlas?.blue ?: textures[0])
+        SkyContext.bindTexture(LAYERS.size + 1, atlas?.chroma ?: textures[0])
         SkyContext.drawFullScreen()
-    }
-
-    /** Binds `texture` to texture unit `unit`, where its sampler already points. */
-    private fun bindTexture(unit: Int, texture: Int) {
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
     }
 
     /** A layer: its file (kailash-`file`.png) and its sampler in kailashFragment. */
@@ -325,8 +302,8 @@ internal class KailashRenderer private constructor(
          * painting is). Null, with the reason in the log, if a program doesn't build.
          */
         fun create(assets: AssetManager, parts: Parts): KailashRenderer? {
-            fun program(fragment: String) = SkyContext.program(assets, "kailashVertex.vert", fragment)
-            val pipeline = program("kailashFragment.frag")?.let(::Picture) ?: return null
+            fun program(fragment: String) = SkyContext.skyProgram(assets, "kailashVertex.vert", fragment)
+            val picture = program("kailashFragment.frag") ?: return null
             val bright = program("bloomBright.frag")?.let { Bloom(it, BLOOM_SAMPLERS) } ?: return null
             val blur = program("bloomBlur.frag")?.let { Bloom(it, BLOOM_SAMPLERS) } ?: return null
             val compose = program("bloomCompose.frag")?.let { Bloom(it, COMPOSE_SAMPLERS) } ?: return null
@@ -335,7 +312,7 @@ internal class KailashRenderer private constructor(
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[LAYERS.indexOfFirst { it.file == "mist" }])
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
             val canvas = parts.tuning.canvas
-            return KailashRenderer(canvas[0] to canvas[1], pipeline, bright, blur, compose, textures.toIntArray(), glowFormat())
+            return KailashRenderer(canvas[0] to canvas[1], picture, bright, blur, compose, textures.toIntArray(), glowFormat())
         }
 
         /**
@@ -354,11 +331,5 @@ internal class KailashRenderer private constructor(
             probe.release()
             return GlowFormat.HALF_FLOAT
         }
-
-        /**
-         * A uniform's location in `program`; −1 (ignored when set) where the compiler kept no such uniform, as one a
-         * program doesn't use. KailashUniformsTest checks the names against the shaders.
-         */
-        private fun location(program: Int, uniform: String): Int = GLES30.glGetUniformLocation(program, uniform)
     }
 }

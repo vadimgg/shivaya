@@ -1,20 +1,15 @@
 package app.chant.aumnamahshivaya.graphics
 
 import android.content.Context
-import android.content.res.AssetManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.chant.aumnamahshivaya.chant.Playback
 import kotlin.math.roundToInt
 
@@ -35,23 +30,11 @@ internal fun MeditationSky(
     playback: Playback,
     resolution: SkyView.Resolution,
 ) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val currentState by rememberUpdatedState(state)
-    val currentAtlas by rememberUpdatedState(stormAtlas)
-    val currentRate by rememberUpdatedState(framesPerSecond)
     val coordinator = remember { MeditationSky.Coordinator() }
-    AndroidView(
-        factory = { context ->
-            val app = context.applicationContext
-            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, resolution).apply {
-                frame = { coordinator.frame(currentState, currentAtlas, currentRate, app) }
-                released = { MeditationSky.ready()?.releaseScratch() }
-                applied = coordinator::restart
-            }
-        },
-        modifier = Modifier.fillMaxSize(),
-        update = { it.playback = playback },
-    )
+    SkyViewHost(
+        playback, opacity = SkyView.Opacity.TRANSLUCENT, resolution = resolution,
+        released = { Skies.kailash.ready?.releaseScratch() }, applied = coordinator::restart,
+    ) { app -> coordinator.frame(state, stormAtlas, framesPerSecond, app) }
 }
 
 /** MeditationSky's state and its pacing (iOS: MeditationSky.State and its Coordinator). */
@@ -106,7 +89,7 @@ internal object MeditationSky {
             }
             val clock = clock
             return SkyView.Frame(key, framesPerSecond) { width, height ->
-                val renderer = made(context.assets) ?: return@Frame missing
+                val renderer = Skies.loadKailash(context.assets) ?: return@Frame Skies.kailash.missing
                 val drew = renderer.draw(width, height, clock, shown, stormAtlas, goal.reveal, bottomShade = 0.5f)
                 if (drew) SkyView.Drawn.DRAWN else SkyView.Drawn.FAILED
             }
@@ -132,32 +115,6 @@ internal object MeditationSky {
             return shown
         }
     }
-
-    // ---- One renderer, its textures loaded once (iOS's MeditationSky.renderer)
-
-    private val renderer = GlOnce<KailashRenderer>()
-
-    /** Starts preparing the next chant's painting as its transition begins. */
-    fun prepare(context: Context) {
-        val assets = context.applicationContext.assets
-        SkyContext.run { if (SkyContext.prepare()) made(assets) }
-    }
-
-    /** What a frame comes to while there is no renderer: waiting while it is made, failed if it couldn't be. */
-    private val missing: SkyView.Drawn get() = renderer.missing
-
-    /**
-     * The renderer, asked for on the sky's GL thread the first time a sky draws: its layers are decoded off that thread,
-     * then uploaded on it; if it can't be made, Kailash's skies stay black. Used on that thread only.
-     */
-    private fun made(assets: AssetManager): KailashRenderer? = renderer.load(
-        "Kailash's renderer",
-        prepare = { KailashRenderer.prepare(assets) },
-        make = { parts -> KailashRenderer.create(assets, parts) },
-    )
-
-    /** The renderer if it has been made (on the GL thread). */
-    fun ready(): KailashRenderer? = renderer.ready
 }
 
 /**
