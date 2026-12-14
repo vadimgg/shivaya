@@ -1,17 +1,12 @@
 package app.chant.aumnamahshivaya.ui.setup.change
 
-import app.chant.aumnamahshivaya.Shared
+import app.chant.aumnamahshivaya.testing.FakeControls
+import app.chant.aumnamahshivaya.testing.Shared
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.Playback
-import app.chant.aumnamahshivaya.graphics.KailashChoreography
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.ShivaGusts
-import app.chant.aumnamahshivaya.session.ChantControls
-import app.chant.aumnamahshivaya.session.ChantPreferences
 import app.chant.aumnamahshivaya.session.ChantSession
-import app.chant.aumnamahshivaya.session.PlaybackClock
-import app.chant.aumnamahshivaya.session.SessionDisplay
-import app.chant.aumnamahshivaya.session.SessionPlan
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -19,8 +14,6 @@ import kotlinx.coroutines.Delay
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -231,50 +224,6 @@ class ChantSwitchTest {
         assertEquals(50.0 - timings.restingRise, change.restingSince, 1e-9)
         assertEquals(change.restingSince, change.gustsFrom, 0.0)
     }
-}
-
-/** The session's start screen, as far as the change reads it and asks of it: its chant, selected as the change asks. */
-private class FakeControls(chant: Chant) : ChantControls {
-    val selected = mutableListOf<Chant>()
-
-    override val phase = MutableStateFlow<ChantSession.Phase>(setup(chant))
-    override val clock: StateFlow<PlaybackClock?> = MutableStateFlow(null)
-    override val elapsed = 0.0
-    override val kailash: StateFlow<KailashChoreography?> = MutableStateFlow(null)
-    override val afterChant = ChantPreferences.AfterChant.SHANTI
-
-    override fun selectChant(chant: Chant) {
-        selected += chant
-        phase.value = setup(chant)
-    }
-
-    private fun setup(chant: Chant) = ChantSession.Phase.Setup(
-        SessionPlan(
-            chant, SessionPlan.Measure.ROUNDS, ChantPreferences.LengthOptions.ROUNDS_OR_MINUTES, emptyMap(),
-            mapOf(SessionPlan.Measure.ROUNDS to listOf(108), SessionPlan.Measure.MINUTES to listOf(15)),
-        ),
-        ChantSession.Readiness.Loading, ChantPreferences.Visuals.Throughout, ChantPreferences.AfterChant.SHANTI,
-    )
-
-    override fun display(at: Double): SessionDisplay.Sample = unused()
-    override fun sampleLevel(): Double = unused()
-    override fun limit(plan: SessionPlan, target: SessionPlan.Target): SessionPlan.Limit? = unused()
-    override fun selectMeasure(measure: SessionPlan.Measure) = unused()
-    override fun selectTarget(target: SessionPlan.Target) = unused()
-    override fun addChoice(count: Int) = unused()
-    override fun changeChoice(old: Int, to: Int) = unused()
-    override fun removeChoice() = unused()
-    override fun selectVisuals(visuals: ChantPreferences.Visuals) = unused()
-    override fun selectLengthOptions(options: ChantPreferences.LengthOptions) = unused()
-    override fun selectAfterChant(afterChant: ChantPreferences.AfterChant) = unused()
-    override fun begin() = unused()
-    override fun pause(runId: Long): Boolean = unused()
-    override fun resume(runId: Long): Boolean = unused()
-    override fun stop(runId: Long) = unused()
-    override fun returnHome() = unused()
-    override fun choose(mode: SessionDisplay.Mode) = unused()
-
-    private fun unused(): Nothing = error("not asked of the start screen's change")
 }
 
 /**

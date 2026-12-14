@@ -2,7 +2,7 @@ package app.chant.aumnamahshivaya.ui.setup
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import app.chant.aumnamahshivaya.Shared
+import app.chant.aumnamahshivaya.testing.Shared
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.ui.components.Lit
 import app.chant.aumnamahshivaya.ui.setup.StartScreenLight.Companion.controlLight

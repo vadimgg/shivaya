@@ -1,7 +1,7 @@
 package app.chant.aumnamahshivaya.chant
 
-import app.chant.aumnamahshivaya.Shared
-import app.chant.aumnamahshivaya.TestTimelines
+import app.chant.aumnamahshivaya.testing.Shared
+import app.chant.aumnamahshivaya.testing.TestTimelines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

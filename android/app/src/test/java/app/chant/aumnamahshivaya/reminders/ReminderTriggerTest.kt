@@ -105,4 +105,14 @@ class ReminderTriggerTest {
         }
         assertTrue("$steps steps", steps <= 8)
     }
+
+    @Test
+    fun anAlarmIsOnTimeWithinASecondOfItsTimeAndNeverAfter() {
+        val at = Instant.parse("2026-12-12T07:00:00Z")
+        assertTrue("early by a minute: not yet", !ReminderTrigger.arrived(at, at.minusSeconds(60)))
+        assertTrue("early by 1.5 s: not yet", !ReminderTrigger.arrived(at, at.minusMillis(1_500)))
+        assertTrue("early by a second: on time", ReminderTrigger.arrived(at, at.minusSeconds(1)))
+        assertTrue(ReminderTrigger.arrived(at, at))
+        assertTrue("late", ReminderTrigger.arrived(at, at.plusSeconds(90)))
+    }
 }

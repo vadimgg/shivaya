@@ -1,6 +1,6 @@
 package app.chant.aumnamahshivaya.graphics
 
-import app.chant.aumnamahshivaya.Shared
+import app.chant.aumnamahshivaya.testing.Shared
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail

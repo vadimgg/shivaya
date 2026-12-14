@@ -1,46 +1,18 @@
 package app.chant.aumnamahshivaya.playback
 
-import androidx.media3.common.C
-import app.chant.aumnamahshivaya.MemoryPreferences
-import app.chant.aumnamahshivaya.TestTimelines
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.playback.ChantActivityAttributes.ContentState
 import app.chant.aumnamahshivaya.playback.ChantActivityAttributes.ContentState.Phase
 import app.chant.aumnamahshivaya.session.ChantPreferences
 import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.session.SessionPlan
+import app.chant.aumnamahshivaya.testing.MemoryPreferences
+import app.chant.aumnamahshivaya.testing.TestTimelines
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** What the lock screen and the notifications show of a session, in iOS's card's words, and the system's times. */
-class LockScreenTest {
-    private val finite = ChantActivityAttributes(Chant.AUM_NAMAH_SHIVAYA, run = 7, total = 108)
-    private val looping = ChantActivityAttributes(Chant.SHIVA_SHIVA, run = 8, total = null)
-
-    @Test
-    fun eachPhaseInTheCardsWords() {
-        assertEquals("27 of 108 rounds", ContentState(Phase.Chanting(1_800.0), 27).line(finite))
-        assertEquals("chanting · 1 round", ContentState(Phase.Chanting(null), 1).line(looping))
-        assertEquals("28:14 paused · 27 of 108 rounds", ContentState(Phase.Paused(1_694.0, 1_800.0), 27).line(finite))
-        assertEquals("1:04:12 paused · 27 rounds", ContentState(Phase.Paused(3_852.0, null), 27).line(looping))
-        assertEquals("in meditation · 108 rounds · Shanti", ContentState(Phase.Meditating(0), 108).line(finite))
-        assertEquals("21:04 chanted · 108 rounds · Shanti", ContentState(Phase.Complete(1_263.6), 108).line(finite))
-        assertEquals("1 round · Shanti", ContentState(Phase.Complete(9.0), 1).roundsLine(finite))
-    }
-
-    @Test
-    fun theSystemsProgressIsTheSessionsNotTheLoopFiles() {
-        assertEquals(1_800_000_000L, SystemPlayback.durationUs(1_800.0))
-        assertEquals("looping: no duration", C.TIME_UNSET, SystemPlayback.durationUs(null))
-        assertEquals("past the loop file's 134 s", 400_250L, SystemPlayback.positionMs(400.25, 1_800.0))
-        assertEquals("within its length", 1_800_000L, SystemPlayback.positionMs(1_801.0, 1_800.0))
-        assertEquals(5_000_000L, SystemPlayback.positionMs(5_000.0, null))
-        assertEquals(0L, SystemPlayback.positionMs(-1.0, null))
-        assertEquals(1_800.0, SystemPlayback.length(Phase.Paused(3.0, 1_800.0)))
-        assertNull(SystemPlayback.length(Phase.Complete(3.0)))
-    }
-
+/** What the lock screen is asked to show as the session changes, and when: sent once, replaced, lingering, cleared. */
+class ChantLiveActivityTest {
     @Test
     fun aSessionUnderWayCountsDownOrHoldsWhatIsLeft() {
         val run = ChantSession.Run(

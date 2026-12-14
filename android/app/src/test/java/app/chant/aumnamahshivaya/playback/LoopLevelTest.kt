@@ -1,12 +1,12 @@
 package app.chant.aumnamahshivaya.playback
 
-import app.chant.aumnamahshivaya.Shared
+import app.chant.aumnamahshivaya.testing.Shared
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The voice's level: its lookup through the loop (LoopLevel) and its smoothing (ChantRecording, as iOS's). */
-class VoiceLevelTest {
+/** The voice's level through the loop: looked up at the nearest sixtieth, wrapping at the loop's end. */
+class LoopLevelTest {
     private val tiny = """{"duration": 0.05, "perSecond": 60, "scale": 255, "levels": [0, 51, 255]}"""
 
     @Test
@@ -41,26 +41,5 @@ class VoiceLevelTest {
     fun rejectsAMalformedFile() {
         assertNull(LoopLevel.parse("""{"duration": 1, "perSecond": 60, "scale": 255, "levels": []}"""))
         assertNull(LoopLevel.parse("""{"levels": [1]}"""))
-    }
-
-    @Test
-    fun risesQuicklyAndFallsSlowly() {
-        assertEquals(0.25, VoiceLevelMeter.smoothed(0.0, 1.0, 1.0), 1e-12)
-        assertEquals(0.94, VoiceLevelMeter.smoothed(1.0, 0.0, 1.0), 1e-12)
-    }
-
-    @Test
-    fun followsTheTimeSinceLastAsked() {
-        // two 60ths at once come to the same as one and then another
-        val once = VoiceLevelMeter.smoothed(0.1, 0.9, 2.0)
-        val twice = VoiceLevelMeter.smoothed(VoiceLevelMeter.smoothed(0.1, 0.9, 1.0), 0.9, 1.0)
-        assertEquals(twice, once, 1e-12)
-        assertEquals(0.1 + 0.8 * (1 - 0.75 * 0.75), once, 1e-12)
-    }
-
-    @Test
-    fun diesAwayWhenNotPlaying() {
-        assertEquals(0.5 * 0.81, VoiceLevelMeter.smoothed(0.5, null, 2.0), 1e-12)
-        assertEquals(0.5, VoiceLevelMeter.smoothed(0.5, null, 0.0), 1e-12)
     }
 }

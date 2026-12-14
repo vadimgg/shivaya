@@ -3,7 +3,7 @@ package app.chant.aumnamahshivaya.ui.session
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import app.chant.aumnamahshivaya.chant.Playback
-import app.chant.aumnamahshivaya.session.ChantControls
+import app.chant.aumnamahshivaya.testing.unusedControls
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -13,15 +13,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.lang.reflect.Proxy
 
 /** The session screen's controls after a tap: shown for a while, kept while paused. On the test's own clock. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionControlsStateTest {
     /** A session asked nothing: these tests don't tap the screen itself. */
-    private val unused = Proxy.newProxyInstance(
-        ChantControls::class.java.classLoader, arrayOf(ChantControls::class.java),
-    ) { _, method, _ -> error("${method.name} not asked of the controls") } as ChantControls
+    private val unused = unusedControls()
 
     private val playback = mutableStateOf(Playback.PLAYING)
 

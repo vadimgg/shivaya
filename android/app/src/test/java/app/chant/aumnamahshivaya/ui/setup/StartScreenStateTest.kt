@@ -1,9 +1,9 @@
 package app.chant.aumnamahshivaya.ui.setup
 
 import androidx.compose.runtime.mutableStateOf
-import app.chant.aumnamahshivaya.Shared
+import app.chant.aumnamahshivaya.testing.Shared
 import app.chant.aumnamahshivaya.chant.Chant
-import app.chant.aumnamahshivaya.session.ChantControls
+import app.chant.aumnamahshivaya.testing.controlsProxy
 import app.chant.aumnamahshivaya.session.ChantPreferences
 import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.session.SessionPlan
@@ -22,7 +22,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.lang.reflect.Proxy
 
 /** What the start screen's taps do with Settings and the count panel over it (StartScreenState). */
 class StartScreenStateTest {
@@ -41,11 +40,9 @@ class StartScreenStateTest {
             ChantSession.Readiness.Loading, ChantPreferences.Visuals.Throughout, ChantPreferences.AfterChant.SHANTI,
         ),
     )
-    private val controls = Proxy.newProxyInstance(
-        ChantControls::class.java.classLoader, arrayOf(ChantControls::class.java),
-    ) { _, method, _ ->
-        if (method.name == "getPhase") phase else error("${method.name} not asked of the start screen")
-    } as ChantControls
+    private val controls = controlsProxy { name, _ ->
+        if (name == "getPhase") phase else error("$name not asked of the start screen")
+    }
 
     private val change = ChantSwitch(controls, Shared.aum.timings, scope, snow = { null })
     private val screen = StartScreenState(

@@ -14,7 +14,6 @@ import app.chant.aumnamahshivaya.platform.AppEntry
 import app.chant.aumnamahshivaya.platform.Notifications
 import app.chant.aumnamahshivaya.reminders.ChantReminder.Answer
 import app.chant.aumnamahshivaya.reminders.ChantReminder.Permission
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -76,7 +75,7 @@ internal class ReminderCenter(
      * notification is posted and the next day's set.
      */
     fun arrive(at: Instant, now: Instant) {
-        if (Duration.between(now, at) > ARRIVAL_TOLERANCE) {
+        if (!ReminderTrigger.arrived(at, now)) {
             aim(at, now)
             return
         }
@@ -138,8 +137,5 @@ internal class ReminderCenter(
     private companion object {
         /** The alarm's request code. */
         const val ALARM_REQUEST = 0
-
-        /** How early an alarm may come and still count as on time. */
-        val ARRIVAL_TOLERANCE: Duration = Duration.ofSeconds(1)
     }
 }

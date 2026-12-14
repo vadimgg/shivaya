@@ -1,7 +1,7 @@
 package app.chant.aumnamahshivaya.graphics
 
-import app.chant.aumnamahshivaya.Shared
-import app.chant.aumnamahshivaya.TestTimelines
+import app.chant.aumnamahshivaya.testing.Shared
+import app.chant.aumnamahshivaya.testing.TestTimelines
 import app.chant.aumnamahshivaya.chant.ChantTimeline
 import app.chant.aumnamahshivaya.ui.session.ShivaLyrics
 import app.chant.aumnamahshivaya.ui.session.aumLyric

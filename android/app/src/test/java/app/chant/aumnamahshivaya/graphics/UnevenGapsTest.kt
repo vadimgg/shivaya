@@ -1,6 +1,6 @@
 package app.chant.aumnamahshivaya.graphics
 
-import app.chant.aumnamahshivaya.Shared
+import app.chant.aumnamahshivaya.testing.Shared
 import java.math.BigDecimal
 import java.util.Random
 import org.junit.Assert.assertEquals

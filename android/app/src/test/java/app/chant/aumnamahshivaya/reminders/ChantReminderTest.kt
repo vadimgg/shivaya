@@ -1,6 +1,6 @@
 package app.chant.aumnamahshivaya.reminders
 
-import app.chant.aumnamahshivaya.MemoryPreferences
+import app.chant.aumnamahshivaya.testing.MemoryPreferences
 import app.chant.aumnamahshivaya.reminders.ChantReminder.Answer
 import app.chant.aumnamahshivaya.reminders.ChantReminder.Failure
 import app.chant.aumnamahshivaya.reminders.ChantReminder.Permission

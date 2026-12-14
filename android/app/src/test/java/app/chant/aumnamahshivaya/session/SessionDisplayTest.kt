@@ -1,6 +1,6 @@
 package app.chant.aumnamahshivaya.session
 
-import app.chant.aumnamahshivaya.Shared
+import app.chant.aumnamahshivaya.testing.Shared
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.session.ChantPreferences.Visuals
 import app.chant.aumnamahshivaya.session.SessionDisplay.Mode

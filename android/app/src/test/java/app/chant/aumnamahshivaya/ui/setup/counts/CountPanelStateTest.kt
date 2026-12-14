@@ -2,7 +2,7 @@ package app.chant.aumnamahshivaya.ui.setup.counts
 
 import androidx.compose.runtime.mutableStateOf
 import app.chant.aumnamahshivaya.chant.Chant
-import app.chant.aumnamahshivaya.session.ChantControls
+import app.chant.aumnamahshivaya.testing.controlsProxy
 import app.chant.aumnamahshivaya.session.ChantPreferences
 import app.chant.aumnamahshivaya.session.SessionPlan
 import app.chant.aumnamahshivaya.session.SessionPlan.Measure
@@ -12,7 +12,6 @@ import app.chant.aumnamahshivaya.ui.setup.counts.CountDraft.Purpose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.lang.reflect.Proxy
 
 /** What the count panel's gestures and actions do (CountPanelState), against a session that keeps the plan. */
 class CountPanelStateTest {
@@ -28,20 +27,17 @@ class CountPanelStateTest {
     private val requests = mutableListOf<String>()
 
     /** The session as the count panel reaches it: each choice changes the plan, as ChantSession's do. */
-    private val controls = Proxy.newProxyInstance(
-        ChantControls::class.java.classLoader, arrayOf(ChantControls::class.java),
-    ) { _, method, args ->
-        val given = args.orEmpty()
-        requests += "${method.name}(${given.joinToString()})"
-        plan.value = when (method.name) {
+    private val controls = controlsProxy { name, given ->
+        requests += "$name(${given.joinToString()})"
+        plan.value = when (name) {
             "selectTarget" -> plan.value.withTarget(given[0] as Target)
             "addChoice" -> plan.value.addChoice(given[0] as Int)
             "changeChoice" -> plan.value.changeChoice(given[0] as Int, given[1] as Int)
             "removeChoice" -> plan.value.removeChoice()
-            else -> error("${method.name} not asked of the count panel")
+            else -> error("$name not asked of the count panel")
         }
         null
-    } as ChantControls
+    }
 
     private val state = CountPanelState(controls, panel, plan, mutableStateOf({ it: CountPanel -> panel.value = it }))
 

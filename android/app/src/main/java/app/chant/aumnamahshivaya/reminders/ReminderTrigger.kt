@@ -33,6 +33,12 @@ internal object ReminderTrigger {
         return maxOf(byShare, at.minus(MAX_DELAY))
     }
 
+    /** Whether an alarm on its way to `at`, going off at `now`, has come to it: no more than a second short of it. */
+    fun arrived(at: Instant, now: Instant): Boolean = Duration.between(now, at) <= ARRIVAL_TOLERANCE
+
+    /** How early an alarm may come and still count as on time. */
+    private val ARRIVAL_TOLERANCE: Duration = Duration.ofSeconds(1)
+
     /** The lead within which the alarm is set for the time itself: 75% of it is a minute. */
     val FINAL_LEAD: Duration = Duration.ofSeconds(80)
 

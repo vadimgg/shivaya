@@ -1,6 +1,6 @@
 package app.chant.aumnamahshivaya.session
 
-import app.chant.aumnamahshivaya.MemoryPreferences
+import app.chant.aumnamahshivaya.testing.MemoryPreferences
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.session.ChantPreferences.AfterChant
 import app.chant.aumnamahshivaya.session.ChantPreferences.LengthOptions

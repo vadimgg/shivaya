@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya
+package app.chant.aumnamahshivaya.testing
 
 import android.content.SharedPreferences
 
