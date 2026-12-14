@@ -41,8 +41,12 @@ internal class GlOnce<T : Any> {
      * runs on the GL thread with what was prepared, so the GL thread draws the other skies meanwhile. Null until then,
      * and for good if either couldn't (anything thrown is logged). Once made, the log says how long it took (`name`
      * ready in n ms, n ms of them on the GL thread).
+     *
+     * If `make` throws or returns null after `prepare` made its parts, `discard` is handed them on the GL thread, to let
+     * go of what they hold (recycle the bitmaps, delete the textures): `make` then leaves them to it, and `discard`
+     * must cope with parts `make` has already used some of.
      */
-    fun <P : Any> load(name: String, prepare: () -> P?, make: (P) -> T?): T? {
+    fun <P : Any> load(name: String, prepare: () -> P?, make: (P) -> T?, discard: (P) -> Unit = {}): T? {
         when (val s = state) {
             is State.Ready -> return s.value
             State.Failed, State.Preparing -> return null
@@ -54,7 +58,11 @@ internal class GlOnce<T : Any> {
             val prepared = attempt(name) { prepare() }
             SkyContext.run {
                 val uploading = System.nanoTime()
-                val made = prepared?.let { attempt(name) { if (SkyContext.prepare()) make(it) else null } }
+                var made: T? = null
+                if (prepared != null) {
+                    made = attempt(name) { if (SkyContext.prepare()) make(prepared) else null }
+                    if (made == null) discarding(name) { discard(prepared) }
+                }
                 if (made != null) {
                     Log.i(SKY_LOG, "$name ready in ${(System.nanoTime() - started) / 1_000_000} ms " +
                         "(${(System.nanoTime() - uploading) / 1_000_000} ms on the GL thread)")
@@ -63,6 +71,15 @@ internal class GlOnce<T : Any> {
             }
         }
         return null
+    }
+
+    /** Lets go of what a load that failed had prepared; a throw is logged, and there is nothing more to do about it. */
+    private inline fun discarding(name: String, work: () -> Unit) {
+        try {
+            work()
+        } catch (error: Throwable) {
+            Log.e(SKY_LOG, "$name's leftovers couldn't be let go of", error)
+        }
     }
 
     private inline fun <R> attempt(name: String, work: () -> R?): R? = try {

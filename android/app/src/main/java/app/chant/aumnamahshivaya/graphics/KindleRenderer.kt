@@ -98,6 +98,12 @@ internal class KindleRenderer private constructor(
         private val sampleTime = program.location("sampleTime")
         private val geometry = program.location("geometry")
 
+        /** Lets go of the program and the target (on the GL thread). */
+        fun release() {
+            target.release()
+            GLES30.glDeleteProgram(program.name)
+        }
+
         fun draw(light: KindleLight, impactY: Float): Int {
             target.begin()
             GLES30.glUseProgram(program.name)
@@ -158,7 +164,10 @@ internal class KindleRenderer private constructor(
             val map: Int,
             val marks: Int,
         ) {
-            /** Lets go of the textures (on the GL thread): the renderer couldn't be made with them. */
+            /**
+             * Lets go of the textures (on the GL thread): the renderer couldn't be made with them (GlOnce.load's
+             * `discard`).
+             */
             fun release() {
                 val textures = layers + intArrayOf(rest, map, marks)
                 GLES30.glDeleteTextures(textures.size, textures, 0)
@@ -209,12 +218,22 @@ internal class KindleRenderer private constructor(
                 val pixels = SkyContext.pixels(bitmap)
                 return SkyContext.step { SkyContext.texture(pixels, srgb, mipmaps) }
             }
-            val textures = bitmaps.mapIndexed { i, bitmap ->
-                when (i) {
-                    in 0..5 -> upload(bitmap, srgb = true, mipmaps = true)                // the layers and the rest
-                    6 -> upload(bitmap, srgb = false, mipmaps = false)                    // the map
-                    else -> upload(bitmap, srgb = false, mipmaps = true)                  // the marks
-                } ?: return null                                                          // no context: black anyway
+            val textures = ArrayList<Int>(bitmaps.size)
+            try {
+                for ((i, bitmap) in bitmaps.withIndex()) {
+                    textures += when (i) {
+                        in 0..5 -> upload(bitmap, srgb = true, mipmaps = true)            // the layers and the rest
+                        6 -> upload(bitmap, srgb = false, mipmaps = false)                // the map
+                        else -> upload(bitmap, srgb = false, mipmaps = true)              // the marks
+                    } ?: throw NoContext()                                                // black anyway
+                }
+            } catch (error: Exception) {
+                // the textures made so far and the bitmaps not yet copied out are let go of, not left to leak
+                bitmaps.forEach(Bitmap::recycle)
+                if (error is NoContext) return null                                   // those went with the context
+                val made = textures.toIntArray()
+                if (made.isNotEmpty()) SkyContext.run { GLES30.glDeleteTextures(made.size, made, 0) }
+                throw error
             }
             return Parts(
                 aum = aum,
@@ -226,26 +245,35 @@ internal class KindleRenderer private constructor(
             )
         }
 
+        /** The context went before every texture was uploaded: nothing more to make (and nothing to log). */
+        private class NoContext : Exception()
+
         /**
-         * The renderer from its prepared `parts`, on the sky's GL thread with its context current: the painting's program built. Null, with the reason in the log, if a program doesn't build.
+         * The renderer from its prepared `parts`, on the sky's GL thread with its context current: the painting's
+         * program built. Null, with the reason in the log, if a program doesn't build. The textures stay `parts`', to
+         * be let go of (GlOnce.load's `discard`) if this returns null or throws; what it built itself is let go of
+         * here.
          */
         fun create(assets: AssetManager, parts: Parts): KindleRenderer? {
-            val program = SkyContext.skyProgram(assets, "kindleVertex.vert", "kindleFragment.frag")
-            if (program == null) {
-                parts.release()
-                return null
+            val program = SkyContext.skyProgram(assets, "kindleVertex.vert", "kindleFragment.frag") ?: return null
+            var frameDetails: FrameDetails? = null
+            try {
+                if (SkyTarget.supportsHalfFloat()) frameDetails = FrameDetails.create(assets)
+                return KindleRenderer(
+                    aum = parts.aum,
+                    program = program,
+                    frameDetails = frameDetails,
+                    frames = parts.layers,
+                    rest = parts.rest,
+                    restingBand = parts.restingBand,
+                    map = parts.map,
+                    marks = parts.marks,
+                )
+            } catch (error: RuntimeException) {
+                frameDetails?.release()
+                GLES30.glDeleteProgram(program.name)
+                throw error
             }
-            val halfFloat = SkyTarget.supportsHalfFloat()
-            return KindleRenderer(
-                aum = parts.aum,
-                program = program,
-                frameDetails = if (halfFloat) FrameDetails.create(assets) else null,
-                frames = parts.layers,
-                rest = parts.rest,
-                restingBand = parts.restingBand,
-                map = parts.map,
-                marks = parts.marks,
-            )
         }
     }
 }

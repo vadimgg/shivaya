@@ -1,6 +1,8 @@
 package app.chant.aumnamahshivaya.graphics
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.theme.Stage
 
@@ -16,7 +18,7 @@ internal fun KindleSky(
     maxFramesPerSecond: Int = 60,
     light: () -> KindleLight,
 ) {
-    SkyViewHost(playback, resolution = resolution) { app ->
+    SkyViewHost(playback, modifier = Modifier.fillMaxSize(), resolution = resolution) { app ->
         val l = light()
         SkyView.Frame(l.frameKey, minOf(l.framesPerSecond, maxFramesPerSecond)) { width, height ->
             val renderer = Skies.loadKindle(app) ?: return@Frame Skies.kindle.missing

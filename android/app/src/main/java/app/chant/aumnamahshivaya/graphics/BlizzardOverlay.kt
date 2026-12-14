@@ -98,7 +98,10 @@ private fun DrawScope.drawEdgeFlakes(t: Double) {
 @Composable
 internal fun BlizzardOverlay(movie: BlizzardPlayback, playback: Playback, mask: () -> BlizzardOverlay.Mask) {
     // The soft snow overlays two live scenes. A smaller buffer saves fill rate in the crossfade.
-    SkyViewHost(playback, opacity = SkyView.Opacity.TRANSLUCENT, resolution = SkyView.Resolution.ARTWORK_720) { app ->
+    SkyViewHost(
+        playback, modifier = Modifier.fillMaxSize(), opacity = SkyView.Opacity.TRANSLUCENT,
+        resolution = SkyView.Resolution.ARTWORK_720,
+    ) { app ->
         // Inspect each display tick so decoded frames appear promptly, then skip identical draws.
         when (val ready = movie.readiness) {
             BlizzardPlayback.Readiness.Waiting ->

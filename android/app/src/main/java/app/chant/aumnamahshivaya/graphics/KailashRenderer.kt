@@ -278,7 +278,13 @@ internal class KailashRenderer private constructor(
         internal val COMPOSE_SAMPLERS = listOf("scene", "near", "far")
 
         /** What the renderer is made from, prepared off the GL thread (`prepare`): kailash.json's numbers and the layers. */
-        class Parts internal constructor(val tuning: KailashTuning, val images: List<Bitmap>)
+        class Parts internal constructor(val tuning: KailashTuning, val images: List<Bitmap>) {
+            /**
+             * Recycles the layers not yet uploaded (uploading recycles each): the renderer couldn't be made with them
+             * (GlOnce.load's `discard`). Any thread; recycling one twice does nothing.
+             */
+            fun release() = images.forEach(Bitmap::recycle)
+        }
 
         /**
          * The renderer's work that needs no GL, off the GL thread: the layers decoded at once (SkyContext.decodeAll).
@@ -299,20 +305,37 @@ internal class KailashRenderer private constructor(
         /**
          * The renderer from its prepared `parts`, on the sky's GL thread with its context current: the programs built
          * and the layers uploaded with mipmaps, read as stored (display values: the shader composes in them, as the
-         * painting is). Null, with the reason in the log, if a program doesn't build.
+         * painting is). Null, with the reason in the log, if a program doesn't build. If one doesn't (or anything
+         * throws), the programs already built and the layers already uploaded are deleted and the rest recycled, so
+         * nothing it made is left behind.
          */
         fun create(assets: AssetManager, parts: Parts): KailashRenderer? {
-            fun program(fragment: String) = SkyContext.skyProgram(assets, "kailashVertex.vert", fragment)
-            val picture = program("kailashFragment.frag") ?: return null
-            val bright = program("bloomBright.frag")?.let { Bloom(it, BLOOM_SAMPLERS) } ?: return null
-            val blur = program("bloomBlur.frag")?.let { Bloom(it, BLOOM_SAMPLERS) } ?: return null
-            val compose = program("bloomCompose.frag")?.let { Bloom(it, COMPOSE_SAMPLERS) } ?: return null
-            val textures = parts.images.map { SkyContext.texture(it, srgb = false, mipmaps = true) }
-            // the mist drifts sideways, repeating (Kailash.metal's `sideways` sampler)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[LAYERS.indexOfFirst { it.file == "mist" }])
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
-            val canvas = parts.tuning.canvas
-            return KailashRenderer(canvas[0] to canvas[1], picture, bright, blur, compose, textures.toIntArray(), glowFormat())
+            val built = mutableListOf<SkyProgram>()
+            val uploaded = mutableListOf<Int>()
+            var renderer: KailashRenderer? = null
+            fun program(fragment: String) =
+                SkyContext.skyProgram(assets, "kailashVertex.vert", fragment)?.also(built::add)
+            try {
+                val picture = program("kailashFragment.frag") ?: return null
+                val bright = program("bloomBright.frag")?.let { Bloom(it, BLOOM_SAMPLERS) } ?: return null
+                val blur = program("bloomBlur.frag")?.let { Bloom(it, BLOOM_SAMPLERS) } ?: return null
+                val compose = program("bloomCompose.frag")?.let { Bloom(it, COMPOSE_SAMPLERS) } ?: return null
+                val textures = parts.images.map { SkyContext.texture(it, srgb = false, mipmaps = true).also(uploaded::add) }
+                // the mist drifts sideways, repeating (Kailash.metal's `sideways` sampler)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[LAYERS.indexOfFirst { it.file == "mist" }])
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
+                val canvas = parts.tuning.canvas
+                renderer = KailashRenderer(
+                    canvas[0] to canvas[1], picture, bright, blur, compose, textures.toIntArray(), glowFormat(),
+                )
+                return renderer
+            } finally {
+                if (renderer == null) {
+                    for (program in built) GLES30.glDeleteProgram(program.name)
+                    if (uploaded.isNotEmpty()) GLES30.glDeleteTextures(uploaded.size, uploaded.toIntArray(), 0)
+                    parts.release()
+                }
+            }
         }
 
         /**

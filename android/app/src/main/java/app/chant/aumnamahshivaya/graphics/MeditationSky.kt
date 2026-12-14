@@ -32,7 +32,7 @@ internal fun MeditationSky(
 ) {
     val coordinator = remember { MeditationSky.Coordinator() }
     SkyViewHost(
-        playback, opacity = SkyView.Opacity.TRANSLUCENT, resolution = resolution,
+        playback, modifier = Modifier.fillMaxSize(), opacity = SkyView.Opacity.TRANSLUCENT, resolution = resolution,
         released = { Skies.kailash.ready?.releaseScratch() }, applied = coordinator::restart,
     ) { app -> coordinator.frame(state, stormAtlas, framesPerSecond, app) }
 }

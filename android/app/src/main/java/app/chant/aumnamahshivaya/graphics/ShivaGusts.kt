@@ -23,22 +23,26 @@ internal object ShivaGusts {
     /** From a gust rising until the last of its light has settled on Begin. */
     const val span = 6.5
     private const val first = 4.0
-    private val gaps = listOf(12.6, 15.8, 11.4, 17.2, 13.7, 16.3, 11.9, 14.8)
+    private val gaps = UnevenGaps(doubleArrayOf(12.6, 15.8, 11.4, 17.2, 13.7, 16.3, 11.9, 14.8))
 
     /** The latest gust to rise by some moment (null before the first), and the next. */
     data class Around(val last: Double?, val next: Double)
 
-    /** The latest gust to rise by `since` (seconds into the screen), if any, and the next. */
+    /**
+     * The latest gust to rise by `since` (seconds into the screen), if any, and the next. Whole cycles of gaps are
+     * jumped over (UnevenGaps), so it costs the same however long the screen has sat there.
+     */
     fun around(since: Double): Around {
-        var at = first
-        var k = 0
-        var last: Double? = null
+        val skipped = gaps.skippable(since, first)
+        var at = first + skipped * gaps.cycle
+        var k = skipped * gaps.size
+        var last = Double.NaN                                       // unboxed: none yet
         while (at <= since) {
             last = at
-            at += gaps[k % gaps.size]
+            at += gaps[k]
             k += 1
         }
-        return Around(last, at)
+        return Around(if (last.isNaN()) null else last, at)
     }
 
     /** Seconds since the latest gust rose, while its light lasts; otherwise −1. */

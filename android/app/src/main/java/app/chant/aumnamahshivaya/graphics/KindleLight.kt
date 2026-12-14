@@ -112,16 +112,40 @@ internal data class KindleLight(
      * words' states, the rim's light and the dimming; in the darkness between recitations with no word showing,
      * nothing at all.
      */
-    val frameKey: List<Float>?
+    val frameKey: FrameKey?
         get() {
             if (isStill) {
                 // to the nearest, halves away from zero as Swift's rounded() (the values are never negative)
-                val q = { x: Float -> floor(x * 200 + 0.5f) }
-                return words.flatMap { listOf(q(it.formed), q(it.gone), q(it.devanagari)) } +
-                    listOf(q(quietRim.toFloat()), q(dim.toFloat()))
+                fun q(x: Float) = floor(x * 200 + 0.5f)
+                val aum = words[0]
+                val namah = words[1]
+                val shivaya = words[2]
+                return FrameKey.Still(
+                    q(aum.formed), q(aum.gone), q(aum.devanagari),
+                    q(namah.formed), q(namah.gone), q(namah.devanagari),
+                    q(shivaya.formed), q(shivaya.gone), q(shivaya.devanagari),
+                    q(quietRim.toFloat()), q(dim.toFloat()),
+                )
             }
-            return if (isDark) emptyList() else null
+            return if (isDark) FrameKey.Dark else null
         }
+
+    /**
+     * What `frameKey` is: compared by value, and made of numbers alone, so a still sky's frames cost one small object
+     * each and the dark one's none (a list of lists of boxed floats, before).
+     */
+    sealed interface FrameKey {
+        /** Nothing lit and no word showing: the same frame whatever the other values are. */
+        data object Dark : FrameKey
+
+        /** Each of the three words' formed, gone and Devanagari states, then the rim's light and the dimming, in 1/200s. */
+        data class Still(
+            val aumFormed: Float, val aumGone: Float, val aumDevanagari: Float,
+            val namahFormed: Float, val namahGone: Float, val namahDevanagari: Float,
+            val shivayaFormed: Float, val shivayaGone: Float, val shivayaDevanagari: Float,
+            val rim: Float, val dim: Float,
+        ) : FrameKey
+    }
 
     /** Nothing lit, no drop and no word showing: Kindle.metal then draws only black, whatever the other values are. */
     private val isDark: Boolean
@@ -286,9 +310,13 @@ internal data class KindleLight(
             return if (since >= landed && since < done) done else null
         }
 
+        /** The gaps between the quiet screens' drops: uneven (never a beat), repeating. */
+        private val restingGaps = UnevenGaps(doubleArrayOf(8.4, 10.8, 7.6, 12.2, 9.1, 11.4, 7.9, 10.1))
+
         /**
          * The quiet screens' drops, at uneven intervals (never a beat): when the latest set off (null before the first)
          * and which it was, and when the next will. With `only`, that drop alone (the one carrying a change of chant).
+         * Whole cycles of gaps are jumped over (UnevenGaps), so it costs the same however long the screen has sat there.
          */
         fun restingDrops(timings: AumTuning.Timings, since: Double, only: RestingDrop? = null): RestingDrops {
             if (only != null) {
@@ -298,18 +326,19 @@ internal data class KindleLight(
                     RestingDrops(only.setOff, only.index, null)
                 }
             }
-            val gaps = listOf(8.4, 10.8, 7.6, 12.2, 9.1, 11.4, 7.9, 10.1)
-            var setOff = timings.restingRise                                // the first, as the rim has fully risen
-            var k = 0
-            var last: Double? = null
+            val first = timings.restingRise                                 // the first, as the rim has fully risen
+            val skipped = restingGaps.skippable(since, first)
+            var setOff = first + skipped * restingGaps.cycle
+            var k = skipped * restingGaps.size
+            var last = Double.NaN                                           // unboxed: none yet
             var index = 0
             while (setOff <= since) {
                 last = setOff
                 index = k
-                setOff += gaps[k % gaps.size]
+                setOff += restingGaps[k]
                 k += 1
             }
-            return RestingDrops(last, index, setOff)
+            return RestingDrops(if (last.isNaN()) null else last, index, setOff)
         }
 
         /** How long after a quiet screen's drop lands the stone has folded back down to the rim alone (s). */

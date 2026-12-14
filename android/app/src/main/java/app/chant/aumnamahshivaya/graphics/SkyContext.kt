@@ -37,7 +37,10 @@ internal object SkyContext {
     /** Threads for the skies' work that needs no GL (decoding, drawing), so the GL thread is never held up by it. */
     private val workers = Executors.newCachedThreadPool { task -> Thread(task, "Sky work").apply { isDaemon = true } }
 
-    /** Whether the context has been made: not yet, made, or failed or lost (and the skies stay black). */
+    /**
+     * Whether the context has been made: not yet, made, or failed or lost (and the skies stay black). A lost one keeps
+     * the display, which the window surfaces made on it are still let go of.
+     */
     private sealed interface State {
         data object NotYet : State
         /** `fullScreen`: the empty vertex array every full-screen pass draws its triangle with (`drawFullScreen`). */
@@ -46,6 +49,7 @@ internal object SkyContext {
             val fullScreen: Int,
         ) : State
         data object Failed : State
+        class Lost(val display: EGLDisplay) : State
     }
 
     private var state: State = State.NotYet
@@ -107,7 +111,7 @@ internal object SkyContext {
     private fun made(): State.Made? {
         when (val s = state) {
             is State.Made -> return s
-            State.Failed -> return null
+            State.Failed, is State.Lost -> return null
             State.NotYet -> Unit
         }
         val made = make()
@@ -185,7 +189,7 @@ internal object SkyContext {
      * (SkyView.Drawn). Every sky, upload and GlOnce task shares this one context, so each frame starts from the same
      * state, set here and nowhere else: the surface's own framebuffer, the viewport its size, blending off, and cleared
      * to transparent black (which also spares tiled GPUs loading the last frame's tiles). A draw changes what it needs
-     * from there.
+     * from there. A draw that throws (a failed `updateTexImage`, say) is logged and its frame is failed, not shown.
      */
     fun present(surface: EGLSurface, width: Int, height: Int, draw: () -> SkyView.Drawn): SkyView.Drawn {
         val made = made() ?: return SkyView.Drawn.FAILED
@@ -195,7 +199,14 @@ internal object SkyContext {
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-        val drawn = draw()
+        val drawn = try {
+            draw()
+        } catch (error: Exception) {
+            // not shown (nothing is swapped); the next frame starts afresh from the state set above, and a sky that keeps
+            // throwing is given up on after a few (FailedFrames)
+            Log.e(TAG, "A sky's drawing threw: that frame is dropped", error)
+            return SkyView.Drawn.FAILED
+        }
         if (drawn != SkyView.Drawn.DRAWN) return drawn
         if (build == Build.DEBUGGABLE) {
             val error = GLES30.glGetError()
@@ -214,7 +225,7 @@ internal object SkyContext {
         val error = EGL14.eglGetError()
         if (error == EGL14.EGL_CONTEXT_LOST) {
             Log.e(TAG, "The GL context was lost ($call): the skies stay black")
-            state = State.Failed
+            state = (state as? State.Made)?.let { State.Lost(it.display) } ?: State.Failed
         } else if (reported.add(error)) {
             Log.w(TAG, "$call failed (EGL error $error)")
         }
@@ -235,10 +246,23 @@ internal object SkyContext {
     /** Makes the context, if it isn't yet (on the sky's thread), so what it can do is known: whether it could be. */
     fun prepare(): Boolean = made() != null
 
-    /** Lets go of a sky's window surface. */
+    /**
+     * Lets go of a sky's window surface, after the context is lost too: the display outlives the context, and a surface
+     * still current is let go of first, or it would not be destroyed.
+     */
     fun release(surface: EGLSurface) {
-        val made = made() ?: return
-        EGL14.eglMakeCurrent(made.display, made.idle, made.idle, made.context)
-        EGL14.eglDestroySurface(made.display, surface)
+        when (val s = state) {
+            is State.Made -> {
+                EGL14.eglMakeCurrent(s.display, s.idle, s.idle, s.context)
+                EGL14.eglDestroySurface(s.display, surface)
+            }
+            is State.Lost -> {
+                if (EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW) == surface) {
+                    EGL14.eglMakeCurrent(s.display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                }
+                EGL14.eglDestroySurface(s.display, surface)
+            }
+            State.NotYet, State.Failed -> Unit                       // no display, so no surface was ever made
+        }
     }
 }

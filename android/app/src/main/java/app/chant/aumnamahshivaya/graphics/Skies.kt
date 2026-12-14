@@ -23,6 +23,7 @@ internal object Skies {
         "Kindle's renderer",
         prepare = { KindleRenderer.prepare(context.assets) },
         make = { parts -> KindleRenderer.create(context.assets, parts) },
+        discard = { parts -> parts.release() },
     )
 
     /**
@@ -33,6 +34,7 @@ internal object Skies {
         "Kailash's renderer",
         prepare = { KailashRenderer.prepare(assets) },
         make = { parts -> KailashRenderer.create(assets, parts) },
+        discard = { parts -> parts.release() },
     )
 
     /**

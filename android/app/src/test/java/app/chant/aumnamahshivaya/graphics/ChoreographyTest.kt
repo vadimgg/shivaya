@@ -126,7 +126,7 @@ class ChoreographyTest {
         fun session(t: Double) = KindleLight(timings, timeline, t = t, level = LEVEL)
         fun still(t: Double) = KindleLight(timings, timeline, t = t, level = LEVEL, quiet = 1.0, dim = 0.5)
         assertNull("the session's light moving", session(6.0).frameKey)
-        assertEquals("the darkness between recitations", emptyList<Float>(), session(18.5).frameKey)
+        assertEquals("the darkness between recitations", KindleLight.FrameKey.Dark, session(18.5).frameKey)
         assertEquals("the same darkness a moment later", session(18.5).frameKey, session(19.0).frameKey)
         assertEquals("stillness, between Namah settling and Shivaya", still(8.0).frameKey, still(11.0).frameKey)
         assertNotEquals("stillness, Shivaya forming", still(11.0).frameKey, still(12.5).frameKey)
@@ -135,7 +135,7 @@ class ChoreographyTest {
             dropTop = 0.0, dropTime = 1.0, hang = 0.0, pull = 2.0, quiet = 1.0, quietRim = 0.0625, dim = 0.0,
             words = listOf(KindleLight.Word(0.0625f, 0f, 1f), KindleLight.Word(0f, 0f, 0f), KindleLight.Word(0f, 0f, 0f)),
         )
-        assertEquals(listOf(13f, 0f, 200f, 0f, 0f, 0f, 0f, 0f, 0f, 13f, 0f), half.frameKey)
+        assertEquals(KindleLight.FrameKey.Still(13f, 0f, 200f, 0f, 0f, 0f, 0f, 0f, 0f, 13f, 0f), half.frameKey)
     }
 
     @Test

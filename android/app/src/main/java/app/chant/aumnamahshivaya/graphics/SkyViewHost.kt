@@ -1,7 +1,6 @@
 package app.chant.aumnamahshivaya.graphics
 
 import android.content.Context
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -19,7 +18,7 @@ import app.chant.aumnamahshivaya.chant.Playback
 @Composable
 internal fun SkyViewHost(
     playback: Playback,
-    modifier: Modifier = Modifier.fillMaxSize(),
+    modifier: Modifier = Modifier,
     opacity: SkyView.Opacity = SkyView.Opacity.OPAQUE,
     resolution: SkyView.Resolution = SkyView.Resolution.NATIVE,
     released: (() -> Unit)? = null,
