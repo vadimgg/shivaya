@@ -1,6 +1,6 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.setup.counts
 
-import app.chant.aumnamahshivaya.ui.setup.CountDraft.Purpose
+import app.chant.aumnamahshivaya.ui.setup.counts.CountDraft.Purpose
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

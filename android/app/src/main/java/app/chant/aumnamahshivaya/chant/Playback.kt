@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.playback
+package app.chant.aumnamahshivaya.chant
 
 /**
  * Whether something that runs with the chant is running or held where it stands, as iOS's Playback: the session's

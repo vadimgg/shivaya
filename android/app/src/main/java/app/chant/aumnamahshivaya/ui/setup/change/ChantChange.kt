@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.setup.change
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size

@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.setup.counts
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable

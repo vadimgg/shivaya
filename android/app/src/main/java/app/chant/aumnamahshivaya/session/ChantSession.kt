@@ -1,14 +1,9 @@
 package app.chant.aumnamahshivaya.session
 
-import app.chant.aumnamahshivaya.DebugLaunch
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.ChantTimeline
+import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.graphics.AumTuning
-import app.chant.aumnamahshivaya.playback.ChantPlaybackAction
-import app.chant.aumnamahshivaya.playback.ChantPlaybackHandler
-import app.chant.aumnamahshivaya.playback.ChantPlaybackOutcome
-import app.chant.aumnamahshivaya.playback.Playback
-import app.chant.aumnamahshivaya.playback.PlaybackFailure
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -332,10 +327,10 @@ internal class ChantSession(
      * Debug (DebugLaunch), at launch, before the start screen shows: opens on its chant and measure (the loop), as
      * iOS's session does as it is made.
      */
-    fun debugPlan(launch: DebugLaunch) {
+    fun debugPlan(chant: Chant?, loop: SessionPlan.Measure?) {
         if (state.value !is Phase.Setup) return
-        launch.chant?.let(::selectChant)
-        launch.loop?.let {
+        chant?.let(::selectChant)
+        loop?.let {
             selectMeasure(it)
             selectTarget(SessionPlan.Target.Loop)
         }
@@ -346,11 +341,8 @@ internal class ChantSession(
      * begins and holds the session's screen still at a moment (`freeze`), or begins and jumps into the recording (silent
      * if muted). The service pauses a moment later, if it asks.
      */
-    fun debugAutostart(launch: DebugLaunch) {
+    fun debugAutostart(closing: Int?, freeze: Double?, autostart: Double?, muted: Boolean) {
         if (state.value !is Phase.Setup) return
-        val closing = launch.closing
-        val autostart = launch.autostart
-        val freeze = launch.freeze
         if (closing != null) {
             val timeline = timelines?.get(plan.chant) ?: return
             update(Phase.Closing(Result(plan.chant, closing, timeline.duration(count = closing), now())))
@@ -360,7 +352,7 @@ internal class ChantSession(
         } else if (autostart != null) {
             begin()
             if (state.value is Phase.Starting) {
-                player.jump(autostart.coerceAtLeast(0.0), if (launch.has(DebugLaunch.Flag.MUTE)) 0f else 1f)
+                player.jump(autostart.coerceAtLeast(0.0), if (muted) 0f else 1f)
             }
         }
     }

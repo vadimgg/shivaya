@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.playback
+package app.chant.aumnamahshivaya.session
 
 /** Why a session couldn't start or go on, in words for the start screen (iOS's PlaybackFailure, where they match). */
 internal enum class PlaybackFailure(val message: String) {

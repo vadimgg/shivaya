@@ -19,10 +19,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.ChantTimeline
+import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.graphics.KindleRenderer
 import app.chant.aumnamahshivaya.graphics.MantraAtlas
 import app.chant.aumnamahshivaya.graphics.SkyView
-import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.theme.InkPalette
 import app.chant.aumnamahshivaya.theme.Stage
 import kotlinx.coroutines.Dispatchers

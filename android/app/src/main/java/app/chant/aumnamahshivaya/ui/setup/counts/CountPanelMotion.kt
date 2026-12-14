@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.setup.counts
 
 import androidx.compose.animation.core.FiniteAnimationSpec
 import app.chant.aumnamahshivaya.animation.delayed
@@ -19,9 +19,6 @@ private typealias Time = Tokens.Motion.CountPanel
 internal object CountPanelMotion {
     /** After closing, until the panel has gone and the wheel shows its count again. */
     const val closed = Time.closed
-
-    /** A count gliding into the middle, or the list closing up after one is taken off. */
-    fun <T> glide(): FiniteAnimationSpec<T> = spring(Time.glide, Time.glideBounce)
 
     /** The chosen count turning into dials, or back. */
     fun <T> dials(): FiniteAnimationSpec<T> = easeInOut(Time.dials)

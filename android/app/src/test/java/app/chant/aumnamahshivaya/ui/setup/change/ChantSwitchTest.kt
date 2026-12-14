@@ -1,18 +1,18 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.setup.change
 
 import app.chant.aumnamahshivaya.Shared
 import app.chant.aumnamahshivaya.chant.Chant
+import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.graphics.KailashChoreography
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.ShivaGusts
-import app.chant.aumnamahshivaya.playback.Playback
-import app.chant.aumnamahshivaya.playback.PlaybackClock
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences
 import app.chant.aumnamahshivaya.session.ChantSession
+import app.chant.aumnamahshivaya.session.PlaybackClock
 import app.chant.aumnamahshivaya.session.SessionDisplay
 import app.chant.aumnamahshivaya.session.SessionPlan
-import app.chant.aumnamahshivaya.ui.setup.ChantSwitch.Handoff
+import app.chant.aumnamahshivaya.ui.setup.change.ChantSwitch.Handoff
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

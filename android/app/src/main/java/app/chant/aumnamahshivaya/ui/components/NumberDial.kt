@@ -23,13 +23,6 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.chant.aumnamahshivaya.theme.Tokens
-// TODO: [arch] A shared component reaching up into a screen's package: NumberDial takes Reel, ReelSwipe, reelDrag and
-//  CountPanelMotion.glide from ui/setup (Lit and LightBand: see CountNumeral.kt). Move Reel.kt into ui/components, with
-//  the glide it needs (iOS's Reel.swift into UI/Components with it), so components depend on nothing above them.
-import app.chant.aumnamahshivaya.ui.setup.CountPanelMotion
-import app.chant.aumnamahshivaya.ui.setup.Reel
-import app.chant.aumnamahshivaya.ui.setup.ReelSwipe
-import app.chant.aumnamahshivaya.ui.setup.reelDrag
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
@@ -75,7 +68,7 @@ internal fun NumberDial(
     }
 
     fun step(to: Double) {
-        scope.launch { turn.animateTo(to.toFloat(), CountPanelMotion.glide()) }
+        scope.launch { turn.animateTo(to.toFloat(), Reel.glide()) }
         select(to)
     }
 
@@ -93,9 +86,9 @@ internal fun NumberDial(
     val base by remember { derivedStateOf { floor(turn.value).toInt() } }
     Box(
         modifier
-            .height((2 * reel.nearGap + 70).dp)                // the faint digits within reach of a swipe or a tap
+            .height((2 * Reel.dial.nearGap + 70).dp)                // the faint digits within reach of a swipe or a tap
             .reelDrag(
-                reel, swipe, minimumDistance = 4.dp,
+                Reel.dial, swipe, minimumDistance = 4.dp,
                 start = { turn.value.toDouble() },
                 moved = {
                     scope.launch { turn.snapTo(it.toFloat()) }
@@ -126,11 +119,11 @@ internal fun NumberDial(
                     .graphicsLayer {
                         val offset = slot - turn.value.toDouble()
                         val faint = emphasis == NumberDial.Emphasis.LEADING_ZERO && abs(offset) < 0.5
-                        val scale = reel.scale(offset).toFloat()
+                        val scale = Reel.dial.scale(offset).toFloat()
                         scaleX = scale
                         scaleY = scale
-                        alpha = (reel.opacity(offset) * if (faint) leadingZero else 1.0).toFloat()
-                        translationY = reel.position(offset).dp.toPx()
+                        alpha = (Reel.dial.opacity(offset) * if (faint) leadingZero else 1.0).toFloat()
+                        translationY = Reel.dial.position(offset).dp.toPx()
                     }
                     .onTapGesture { if (abs(slot - turn.value) > 0.5) step(slot.toDouble()) },
                 near = { maxOf(1 - abs(slot - turn.value.toDouble()), 0.0) },
@@ -138,8 +131,6 @@ internal fun NumberDial(
         }
     }
 }
-
-private val reel = Reel(Tokens.Layout.CountPanel.dialReel)
 
 /** A zero leading a count shows faint. */
 private const val leadingZero = Tokens.Emphasis.faint

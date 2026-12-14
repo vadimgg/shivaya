@@ -24,22 +24,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.chant.aumnamahshivaya.animation.easeInOut
 import app.chant.aumnamahshivaya.animation.smoothstep
-import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences.LengthOptions
 import app.chant.aumnamahshivaya.session.SessionPlan
 import app.chant.aumnamahshivaya.session.SessionPlan.Measure
-import app.chant.aumnamahshivaya.session.SessionPlan.Target
 import app.chant.aumnamahshivaya.theme.Ink
 import app.chant.aumnamahshivaya.theme.InkText
 import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.TextStyle
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.theme.inkTracking
-import app.chant.aumnamahshivaya.theme.formatMinutes
 import app.chant.aumnamahshivaya.ui.components.CapsuleButtonStyle
 import app.chant.aumnamahshivaya.ui.components.Glow
 import app.chant.aumnamahshivaya.ui.components.GlowingText
+import app.chant.aumnamahshivaya.ui.components.LightBand
+import app.chant.aumnamahshivaya.ui.components.Lit
 import app.chant.aumnamahshivaya.ui.components.NumericText
 import app.chant.aumnamahshivaya.ui.components.capsuleButton
 import app.chant.aumnamahshivaya.ui.components.capsuleFace
@@ -50,6 +49,7 @@ import app.chant.aumnamahshivaya.ui.components.WordDot
 import app.chant.aumnamahshivaya.ui.components.choiceEmphasis
 import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
 import app.chant.aumnamahshivaya.ui.settings.settingsAway
+import app.chant.aumnamahshivaya.ui.setup.counts.ValueWheel
 import kotlin.math.pow
 
 // The start screen's controls, for either chant: how long to chant (CountChoice) and Begin (BeginButton). Each can be
@@ -101,20 +101,6 @@ internal fun CountChoice(
             Estimate(estimate, words)
             Measures(plan, controls, words, unit, enabled)
         }
-    }
-}
-
-/**
- * What the plan (or `target`, in its measure) comes to in its own chant's recording: about how long, in rounds; about
- * how many rounds, in minutes; or that it plays until stopped.
- */
-internal fun estimate(plan: SessionPlan, controls: ChantControls, target: Target = plan.target): String {
-    if (target == Target.Loop) return "plays until you stop"
-    val limit = controls.limit(plan, target) ?: return ""
-    return when (plan.measure) {
-        Measure.ROUNDS -> "≈ " + formatMinutes(limit.endTime)
-        Measure.MINUTES ->
-            "≈ ${limit.count} ${Chant.roundUnit(limit.count)}"
     }
 }
 

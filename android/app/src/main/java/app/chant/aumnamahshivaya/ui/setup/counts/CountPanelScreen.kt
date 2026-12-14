@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.setup.counts
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,6 +32,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.focusable
+import app.chant.aumnamahshivaya.ui.components.LightBand
+import app.chant.aumnamahshivaya.ui.components.Reel
+import app.chant.aumnamahshivaya.ui.components.ReelSwipe
+import app.chant.aumnamahshivaya.ui.components.dissolve
+import app.chant.aumnamahshivaya.ui.components.reelDrag
 import kotlinx.coroutines.delay
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -57,7 +62,6 @@ import app.chant.aumnamahshivaya.ui.components.WordDot
 import app.chant.aumnamahshivaya.ui.components.onTapGesture
 import app.chant.aumnamahshivaya.ui.components.position
 import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
-import app.chant.aumnamahshivaya.ui.settings.dissolve
 import app.chant.aumnamahshivaya.ui.settings.settingsLine
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -103,7 +107,7 @@ internal fun CountPanelScreen(
     fun reelPosition(plan: SessionPlan): Double {
         val choices = plan.choices
         val current = swipe.value ?: return choices.indexOf(plan.target).coerceAtLeast(0).toDouble()
-        return current.position(CountPanelScreen.reel).coerceIn(-0.35, choices.lastIndex + 0.35)
+        return current.position(Reel.panel).coerceIn(-0.35, choices.lastIndex + 0.35)
     }
 
     fun nearest(position: Double, plan: SessionPlan): Target =
@@ -186,7 +190,7 @@ internal fun CountPanelScreen(
             // the reel turns under the finger, anywhere on the panel; the count passing the middle is chosen as it does
             // (a tick each), and on letting go it settles on the nearest, carried a little by the swipe's speed
             .reelDrag(
-                CountPanelScreen.reel, swipe, minimumDistance = 8.dp,
+                Reel.panel, swipe, minimumDistance = 8.dp,
                 start = { if (currentPanel == CountPanel.Open) reelPosition(currentPlan) else null },
                 moved = { choosePassing() },
                 ended = { carried ->
@@ -228,11 +232,6 @@ internal fun CountPanelScreen(
             remove = { controls.removeChoice() },
         )
     }
-}
-
-internal object CountPanelScreen {
-    /** The panel's reel of counts. */
-    val reel = Reel(Tokens.Layout.CountPanel.reel)
 }
 
 /** Whether the panel's lines have come out from the chosen count, or are folded into it (as it opens, and as it closes). */
@@ -297,7 +296,7 @@ private fun PanelRow(
         if (rest == null || swiping == Swiping.TURNING) return@LaunchedEffect
         turned.place?.let { glided.snapTo(it.toFloat()) }
         turned.place = null
-        glided.animateTo(rest.toFloat(), CountPanelMotion.glide())
+        glided.animateTo(rest.toFloat(), Reel.glide())
     }
     /** Where it stands now (places from the middle), read as it is drawn. */
     fun at(): Double {
@@ -322,7 +321,7 @@ private fun PanelRow(
     // or taken off stayed drawn over the one put in its place, "11" changed to "1" showing as "111"
     val gone = rest == null
     LaunchedEffect(gone) {
-        presence.animateTo(if (gone) 1f else 0f, CountPanelMotion.glide())
+        presence.animateTo(if (gone) 1f else 0f, Reel.glide())
         if (gone) onGone()
     }
 
@@ -337,14 +336,14 @@ private fun PanelRow(
             .position(center)
             .graphicsLayer {
                 val at = at()
-                val scale = CountPanelScreen.reel.scale(at).toFloat()
+                val scale = Reel.panel.scale(at).toFloat()
                 scaleX = scale
                 scaleY = scale
                 // the others show as the reel does once unfolded, and not while a count is set on dials
                 val alone = if (chosen) 1f else 0f
                 val shown = travel * (1 - setting)
-                alpha = (alone + (CountPanelScreen.reel.opacity(at).toFloat() - alone) * shown).coerceIn(0f, 1f)
-                translationY = (CountPanelScreen.reel.position(at) * travel).dp.toPx()
+                alpha = (alone + (Reel.panel.opacity(at).toFloat() - alone) * shown).coerceIn(0f, 1f)
+                translationY = (Reel.panel.position(at) * travel).dp.toPx()
             }
             .dissolve({ presence.value.coerceIn(0f, 1f) }, rise = 0f, spread = 0.12f, blur = 6f)
             .then(if (focus != null) Modifier.focusRequester(focus).focusable() else Modifier)

@@ -1,9 +1,8 @@
-package app.chant.aumnamahshivaya
+package app.chant.aumnamahshivaya.ui.opening
 
 import android.animation.ValueAnimator
 import android.app.Application
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -18,8 +17,7 @@ import androidx.lifecycle.viewModelScope
 import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.SkyContext
 import app.chant.aumnamahshivaya.graphics.SkyView
-import app.chant.aumnamahshivaya.ui.opening.Intro
-import app.chant.aumnamahshivaya.ui.opening.IntroPictures
+import app.chant.aumnamahshivaya.platform.isDebuggable
 
 /**
  * How the app opens (Android only: iOS opens on its black launch screen, and its start screen's rim rises by itself).
@@ -87,7 +85,7 @@ internal class OpeningModel(application: Application) : AndroidViewModel(applica
     fun open(): Intro {
         val application = getApplication<Application>()
         // as the skies' views find it (SkyView), before the painting's programs are built
-        if (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        if (application.isDebuggable) {
             SkyContext.build = SkyContext.Build.DEBUGGABLE
         }
         KindleSky.prepare(application)

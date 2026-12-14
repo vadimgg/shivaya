@@ -2,12 +2,13 @@ package app.chant.aumnamahshivaya.graphics
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.graphics.SurfaceTexture
 import android.opengl.EGLSurface
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import app.chant.aumnamahshivaya.chant.Playback
+import app.chant.aumnamahshivaya.platform.isDebuggable
 import java.util.concurrent.atomic.AtomicReference
 import android.view.Choreographer
 import android.view.TextureView
@@ -15,7 +16,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import app.chant.aumnamahshivaya.animation.FramePacer
-import app.chant.aumnamahshivaya.playback.Playback
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -163,7 +163,7 @@ internal class SkyView(
     private var callback = Callback.NONE
 
     /** Debug: frames shown are counted in the log (`Sky`), to see them stop while paused or away. */
-    private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    private val debuggable = context.isDebuggable
 
     /** The view's window surface on the sky's context: made, used and let go on the GL thread only. */
     private var glSurface: EGLSurface? = null

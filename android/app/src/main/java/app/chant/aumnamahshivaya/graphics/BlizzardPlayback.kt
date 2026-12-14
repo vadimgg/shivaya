@@ -34,7 +34,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import app.chant.aumnamahshivaya.animation.frameTime
 import app.chant.aumnamahshivaya.animation.smoothstep
-import app.chant.aumnamahshivaya.playback.Playback
+import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.theme.Tokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

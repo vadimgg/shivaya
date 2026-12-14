@@ -17,17 +17,21 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.ChantTimeline
+import app.chant.aumnamahshivaya.debug.DebugLaunch
+import app.chant.aumnamahshivaya.debug.applyDebugAutostart
 import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.KailashChoreography
 import app.chant.aumnamahshivaya.graphics.KailashTuning
+import app.chant.aumnamahshivaya.platform.AppEntry
+import app.chant.aumnamahshivaya.platform.AppStore
+import app.chant.aumnamahshivaya.platform.Notifications
 import app.chant.aumnamahshivaya.playback.ChantLiveActivity
 import app.chant.aumnamahshivaya.playback.LoopLevel
 import app.chant.aumnamahshivaya.playback.Media3ChantPlayer
-import app.chant.aumnamahshivaya.playback.Notifications
 import app.chant.aumnamahshivaya.playback.PLAYBACK_LOG
-import app.chant.aumnamahshivaya.playback.PlaybackClock
 import app.chant.aumnamahshivaya.playback.SystemPlayback
 import app.chant.aumnamahshivaya.session.ChantControls
+import app.chant.aumnamahshivaya.session.PlaybackClock
 import app.chant.aumnamahshivaya.session.SessionDisplay
 import app.chant.aumnamahshivaya.session.ChantPreferences
 import app.chant.aumnamahshivaya.session.ChantSession
@@ -107,7 +111,7 @@ class ChantPlaybackService : MediaSessionService() {
 
         /** Debug: the launch's options (DebugLaunch): its chant and measure at once, the rest once the timings are loaded. */
         fun debugLaunch(launch: DebugLaunch) {
-            chantSession.debugPlan(launch)
+            chantSession.debugPlan(launch.chant, launch.loop)
             pendingDebugLaunch = launch
             if (assetsLoaded == AssetLoad.LOADED) applyDebugLaunch()
         }
@@ -153,7 +157,7 @@ class ChantPlaybackService : MediaSessionService() {
             onEvent = { id, event -> chantSession.onPlaybackEvent(id, event) },
             onEnd = { id, end -> chantSession.onPlaybackEnded(id, end) },
         )
-        val preferences = ChantPreferences(getSharedPreferences(ChantPreferences.STORE, MODE_PRIVATE))
+        val preferences = ChantPreferences(getSharedPreferences(AppStore.NAME, MODE_PRIVATE))
         chantSession = ChantSession(player = chantPlayer, preferences = preferences)
 
         val openApp = AppEntry.LOCK_SCREEN.pendingIntent(this)
@@ -228,24 +232,11 @@ class ChantPlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = mediaSession
 
-    /** Debug: begins, jumps or closes as the launch asks; once the run plays, pauses 1.5 s after, if it asks. */
+    /** Debug: begins, jumps or closes as the launch asks (DebugAutostart), once, when the timings are loaded. */
     private fun applyDebugLaunch() {
         val launch = pendingDebugLaunch ?: return
         pendingDebugLaunch = null
-        chantSession.debugAutostart(launch)
-        val run = (chantSession.phase.value as? ChantSession.Phase.Live)?.run ?: return
-        if (launch.has(DebugLaunch.Flag.PAUSED)) whenPlaying(run.id, 1_500) { chantSession.pause(run.id) }
-    }
-
-    /** Debug: `action`, `delay` ms after run `runId` begins to play (it waits while the run starts). */
-    private fun whenPlaying(runId: Long, delay: Long, action: () -> Unit) {
-        val phase = chantSession.phase.value as? ChantSession.Phase.Live ?: return
-        if (phase.run.id != runId) return
-        when (phase) {
-            is ChantSession.Phase.Starting -> handler.postDelayed({ whenPlaying(runId, delay, action) }, 100)
-            is ChantSession.Phase.Playing -> handler.postDelayed(action, delay)
-            is ChantSession.Phase.Paused, is ChantSession.Phase.Stopping -> Unit
-        }
+        applyDebugAutostart(launch, chantSession, handler)
     }
 
     override fun onDestroy() {

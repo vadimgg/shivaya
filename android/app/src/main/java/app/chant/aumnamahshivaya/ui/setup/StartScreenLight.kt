@@ -11,6 +11,9 @@ import app.chant.aumnamahshivaya.graphics.KailashTuning
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.ShivaGusts
 import app.chant.aumnamahshivaya.theme.Stage
+import app.chant.aumnamahshivaya.ui.components.Lit
+import app.chant.aumnamahshivaya.ui.setup.change.ChantChange
+import app.chant.aumnamahshivaya.ui.setup.change.ChantSwitch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive

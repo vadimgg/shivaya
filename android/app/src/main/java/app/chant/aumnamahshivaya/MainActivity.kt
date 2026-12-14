@@ -1,7 +1,6 @@
 package app.chant.aumnamahshivaya
 
 import android.app.Application
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -21,28 +20,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.media3.common.util.UnstableApi
+import app.chant.aumnamahshivaya.debug.DebugLaunch
 import app.chant.aumnamahshivaya.theme.DesignScale
-
-/**
- * The ways back into the app from outside it, each a PendingIntent to the one window with its own request code (its
- * ordinal), so no two are ever the same PendingIntent, as their intents compare equal. A running window is brought to
- * the front as it is (single top), never made again.
- */
-internal enum class AppEntry {
-    /** The lock screen's: the media session's activity and the notification after the chant. */
-    LOCK_SCREEN,
-
-    /** The daily reminder's notification (ReminderCenter). */
-    REMINDER;
-
-    fun pendingIntent(context: Context): PendingIntent = PendingIntent.getActivity(
-        context, ordinal,
-        Intent(context, MainActivity::class.java).setFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-        ),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-}
+import app.chant.aumnamahshivaya.ui.opening.Opening
+import app.chant.aumnamahshivaya.ui.opening.OpeningModel
 
 /** The app's one window (iOS: ChantApp's WindowGroup): full screen, its screens reaching the playback service. */
 class MainActivity : ComponentActivity() {

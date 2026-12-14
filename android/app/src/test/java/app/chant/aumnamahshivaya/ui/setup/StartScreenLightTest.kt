@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import app.chant.aumnamahshivaya.Shared
 import app.chant.aumnamahshivaya.graphics.KindleLight
+import app.chant.aumnamahshivaya.ui.components.Lit
 import app.chant.aumnamahshivaya.ui.setup.StartScreenLight.Companion.controlLight
 import app.chant.aumnamahshivaya.ui.setup.StartScreenLight.Companion.dropLight
 import app.chant.aumnamahshivaya.ui.setup.StartScreenLight.Companion.gustLight
@@ -12,6 +13,8 @@ import app.chant.aumnamahshivaya.ui.setup.StartScreenLight.Companion.reached
 import app.chant.aumnamahshivaya.ui.setup.StartScreenLight.Companion.threadPhase
 import app.chant.aumnamahshivaya.ui.setup.StartScreenLight.State.IDLE
 import app.chant.aumnamahshivaya.ui.setup.StartScreenLight.State.LIT
+import app.chant.aumnamahshivaya.ui.setup.change.ChantChange
+import app.chant.aumnamahshivaya.ui.setup.change.ChantSwitch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

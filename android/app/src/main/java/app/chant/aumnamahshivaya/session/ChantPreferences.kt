@@ -191,9 +191,6 @@ internal class ChantPreferences(
     }
 
     companion object {
-        /** The SharedPreferences file they are kept in (the reminder keeps its own settings there too). */
-        const val STORE = "chant"
-
         /**
          * The counts the start screen offers at first; the listener adds to and takes from them (CountPanel). Rounds
          * follow the mala: 11 (the Rudras, Shiva's eleven forms), 21, a quarter mala (27), a half (54), a full mala

@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.playback
+package app.chant.aumnamahshivaya.platform
 
 import android.Manifest
 import android.app.Notification

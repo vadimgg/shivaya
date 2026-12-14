@@ -8,7 +8,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import app.chant.aumnamahshivaya.playback.Playback
+import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.theme.Stage
 
 /**

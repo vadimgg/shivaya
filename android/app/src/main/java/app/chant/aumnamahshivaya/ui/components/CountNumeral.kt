@@ -20,14 +20,6 @@ import androidx.compose.ui.unit.dp
 import app.chant.aumnamahshivaya.theme.Ink
 import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.Tokens
-import app.chant.aumnamahshivaya.ui.setup.LightBand
-import app.chant.aumnamahshivaya.ui.setup.Lit
-// TODO: [arch] A shared component depending on a screen package: ui.components → ui.setup here and in NumberDial.kt,
-//  while ui.setup depends on ui.components (a cycle). Lit and LightBand are drawn by this component, PlanControls,
-//  SetupLights' MantraTitle and the count panel: move them out of ui/setup/SetupLights.kt into ui/components (one
-//  LightBand.kt holding Lit and LightBand), and do the same on iOS (Lit and LightBand out of
-//  UI/Setup/SetupLights.swift into UI/Components/LightBand.swift), which has the same Components → Setup dependency,
-//  so the two trees still match.
 
 /**
  * A count as the start screen shows its chosen one: Cormorant's figures, light turning to the accent, in the accent's

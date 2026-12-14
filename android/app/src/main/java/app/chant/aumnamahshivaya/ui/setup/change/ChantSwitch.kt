@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.setup.change
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -6,11 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.chant.aumnamahshivaya.animation.frameSeconds
 import app.chant.aumnamahshivaya.chant.Chant
+import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.BlizzardPlayback
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.ShivaGusts
-import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantSession
 import kotlinx.coroutines.CoroutineScope

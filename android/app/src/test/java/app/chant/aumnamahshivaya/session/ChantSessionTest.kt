@@ -1,15 +1,10 @@
 package app.chant.aumnamahshivaya.session
 
-import app.chant.aumnamahshivaya.DebugLaunch
 import app.chant.aumnamahshivaya.MemoryPreferences
 import app.chant.aumnamahshivaya.Shared
 import app.chant.aumnamahshivaya.TestTimelines
 import app.chant.aumnamahshivaya.chant.Chant
-import app.chant.aumnamahshivaya.playback.ChantPlaybackAction
-import app.chant.aumnamahshivaya.playback.ChantPlaybackOutcome
-import app.chant.aumnamahshivaya.playback.Playback
-import app.chant.aumnamahshivaya.playback.PlaybackClock
-import app.chant.aumnamahshivaya.playback.PlaybackFailure
+import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.session.ChantPlayer.End
 import app.chant.aumnamahshivaya.session.ChantSession.Phase
 import app.chant.aumnamahshivaya.session.ChantSession.Readiness
@@ -338,23 +333,21 @@ class ChantSessionTest {
     @Test
     fun debugLaunchClosesWithItsCountOrBeginsAndJumps() {
         val closing = session(PlayerSpy())
-        val launch = DebugLaunch(chant = Chant.AUM_NAMAH_SHIVAYA, closing = 3)
-        closing.debugPlan(launch)
-        closing.debugAutostart(launch)
+        closing.debugPlan(Chant.AUM_NAMAH_SHIVAYA, null)
+        closing.debugAutostart(closing = 3, freeze = null, autostart = null, muted = false)
         assertEquals(
             Phase.Closing(ChantSession.Result(Chant.AUM_NAMAH_SHIVAYA, 3, aum.duration(count = 3), NOW)), closing.phase.value,
         )
 
         val player = PlayerSpy()
         val started = session(player)
-        val looping = DebugLaunch(loop = Measure.MINUTES, autostart = 15.0, flags = setOf(DebugLaunch.Flag.MUTE))
-        started.debugPlan(looping)
-        started.debugAutostart(looping)
+        started.debugPlan(null, Measure.MINUTES)
+        started.debugAutostart(closing = null, freeze = null, autostart = 15.0, muted = true)
         assertNull("the loop", player.run?.limit)
         assertEquals(15.0 to 0f, player.jump)
 
         val frozen = PlayerSpy()
-        session(frozen).debugAutostart(DebugLaunch(freeze = 42.0))
+        session(frozen).debugAutostart(closing = null, freeze = 42.0, autostart = null, muted = false)
         assertEquals("begun, and held at that moment", 42.0, frozen.frozenAt)
     }
 

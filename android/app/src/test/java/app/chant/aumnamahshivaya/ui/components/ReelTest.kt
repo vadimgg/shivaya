@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.components
 
 import app.chant.aumnamahshivaya.theme.Tokens
 import org.junit.Assert.assertEquals
@@ -9,7 +9,7 @@ import kotlin.math.min
 /** As iOS's ReelTests. */
 class ReelTest {
     /** The count panel's reel, as the user is judging it. */
-    private val reel = CountPanelScreen.reel
+    private val reel = Reel.panel
 
     @Test
     fun places() {

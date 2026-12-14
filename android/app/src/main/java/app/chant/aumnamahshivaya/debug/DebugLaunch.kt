@@ -1,9 +1,9 @@
-package app.chant.aumnamahshivaya
+package app.chant.aumnamahshivaya.debug
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import app.chant.aumnamahshivaya.chant.Chant
+import app.chant.aumnamahshivaya.platform.isDebuggable
 import app.chant.aumnamahshivaya.session.SessionPlan
 
 /**
@@ -82,7 +82,7 @@ internal data class DebugLaunch(
     companion object {
         /** The options `intent` gives, in a debuggable build; null otherwise, or if it gives none. */
         fun read(context: Context, intent: Intent?): DebugLaunch? {
-            if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return null
+            if (!context.isDebuggable) return null
             val extras = intent?.extras ?: return null
             val launch = DebugLaunch(
                 chant = extras.getString("chant")?.let { key -> Chant.entries.find { it.key == key } },

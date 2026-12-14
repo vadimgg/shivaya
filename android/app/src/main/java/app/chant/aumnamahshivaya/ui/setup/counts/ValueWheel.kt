@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.setup.counts
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,7 +39,11 @@ import app.chant.aumnamahshivaya.animation.easeOut
 import app.chant.aumnamahshivaya.animation.spring
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.ui.components.CountNumeral
+import app.chant.aumnamahshivaya.ui.components.Lit
+import app.chant.aumnamahshivaya.ui.components.Reel
+import app.chant.aumnamahshivaya.ui.components.ReelSwipe
 import app.chant.aumnamahshivaya.ui.components.onTapGesture
+import app.chant.aumnamahshivaya.ui.components.reelDrag
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -96,7 +100,7 @@ internal fun <Value> ValueWheel(
             .height(Tokens.Layout.Setup.wheelHeight.dp)
             .then(
                 if (enabled) Modifier.reelDrag(
-                    reel, swipe, minimumDistance = 6.dp, orientation = Orientation.Horizontal,
+                    Reel.wheel, swipe, minimumDistance = 6.dp, orientation = Orientation.Horizontal,
                     start = { position.value.toDouble() },
                     moved = { scope.launch { position.snapTo(it.toFloat()) } },
                     ended = { carried ->
@@ -133,11 +137,11 @@ internal fun <Value> ValueWheel(
                 Modifier
                     .then(if (chosen) Modifier.onGloballyPositioned { onChosenBounds(it.boundsInRoot()) } else Modifier)
                     .graphicsLayer {
-                        val scale = reel.scale(offset).toFloat()
+                        val scale = Reel.wheel.scale(offset).toFloat()
                         scaleX = scale
                         scaleY = scale
-                        alpha = shown * reel.opacity(offset).toFloat()
-                        translationX = reel.position(offset).dp.toPx()
+                        alpha = shown * Reel.wheel.opacity(offset).toFloat()
+                        translationX = Reel.wheel.position(offset).dp.toPx()
                     }
                     .then(
                         if (enabled) Modifier.onTapGesture {
@@ -158,9 +162,6 @@ internal object ValueWheel {
      */
     enum class Focus { WHEEL, PANEL }
 }
-
-/** Its values turn along it as the count panel's do on theirs (Reel), side to side. */
-private val reel = Reel(Tokens.Layout.Setup.wheelReel)
 
 /** Room for the glow above and below, inside the faded edges (iOS: 60 pt). */
 private val GLOW_ROOM = 60.dp

@@ -10,9 +10,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import app.chant.aumnamahshivaya.AppEntry
 import app.chant.aumnamahshivaya.R
-import app.chant.aumnamahshivaya.playback.Notifications
+import app.chant.aumnamahshivaya.platform.AppEntry
+import app.chant.aumnamahshivaya.platform.Notifications
 import app.chant.aumnamahshivaya.reminders.ChantReminder.Answer
 import app.chant.aumnamahshivaya.reminders.ChantReminder.Permission
 import java.time.Duration

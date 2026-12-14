@@ -3,10 +3,10 @@ package app.chant.aumnamahshivaya.reminders
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import app.chant.aumnamahshivaya.session.ChantPreferences
+import app.chant.aumnamahshivaya.platform.AppStore
 
 /**
- * The daily reminder's saved state, in the app's preferences (`ChantPreferences.STORE`): whether it is on, the time it
+ * The daily reminder's saved state, in the app's preferences (`AppStore.NAME`): whether it is on, the time it
  * is set for (7:00 until one is chosen) and whether the app has asked the listener to allow notifications. ChantReminder
  * writes the first two once the alarm is set; ReminderCenter and the receivers read them to set it again.
  */
@@ -38,6 +38,6 @@ internal class ReminderStore(private val preferences: SharedPreferences) {
         private const val DEFAULT_MINUTE = 420
 
         fun of(context: Context) =
-            ReminderStore(context.getSharedPreferences(ChantPreferences.STORE, Context.MODE_PRIVATE))
+            ReminderStore(context.getSharedPreferences(AppStore.NAME, Context.MODE_PRIVATE))
     }
 }

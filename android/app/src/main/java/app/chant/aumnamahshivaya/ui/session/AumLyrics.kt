@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.dp
 import app.chant.aumnamahshivaya.animation.frameTime
 import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.chant.ChantTimeline
+import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.graphics.MantraAtlas
-import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.theme.Stage
 import app.chant.aumnamahshivaya.theme.Tokens
 import kotlinx.coroutines.Dispatchers

@@ -1,5 +1,6 @@
-package app.chant.aumnamahshivaya.ui.setup
+package app.chant.aumnamahshivaya.ui.components
 
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -13,7 +14,9 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.unit.Dp
+import app.chant.aumnamahshivaya.animation.spring
 import app.chant.aumnamahshivaya.theme.ReelShape
+import app.chant.aumnamahshivaya.theme.Tokens
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -22,7 +25,7 @@ import kotlin.math.max
  * A reel of values, as a slot machine's: the value at the reel's position stands large in the middle, the others
  * smaller and fainter the farther they are. Offsets are in places: 0.4 is a value 40% of the way to the next place
  * (below on the count panel's reel and its dials, to the right on the start screen's wheel). Its shape is the theme's
- * (Tokens.Layout: `wheelReel`, `reel`, `dialReel`), so the wheel and the panel turn alike. Distances are in dp.
+ * (Tokens.Layout: `wheelReel`, `reel`, `dialReel`; Reel.wheel, Reel.panel, Reel.dial), so the wheel and the panel turn alike. Distances are in dp.
  */
 internal class Reel(shape: ReelShape) {
     /** From the middle to the next place, and between the places beyond. */
@@ -60,6 +63,20 @@ internal class Reel(shape: ReelShape) {
     fun opacity(offset: Double): Double {
         val d = abs(offset)
         return if (d <= 1) 1 - (1 - near) * d else max(near - fading * (d - 1), least)
+    }
+
+    companion object {
+        /** The count panel's reel of counts. */
+        val panel = Reel(Tokens.Layout.CountPanel.reel)
+
+        /** The start screen's wheel of values. */
+        val wheel = Reel(Tokens.Layout.Setup.wheelReel)
+
+        /** The count panel's digit dials. */
+        val dial = Reel(Tokens.Layout.CountPanel.dialReel)
+
+        /** A count gliding into the middle, or the list closing up after one is taken off. */
+        fun <T> glide(): FiniteAnimationSpec<T> = spring(Tokens.Motion.CountPanel.glide, Tokens.Motion.CountPanel.glideBounce)
     }
 }
 

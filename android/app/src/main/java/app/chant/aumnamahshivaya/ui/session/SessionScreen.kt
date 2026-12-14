@@ -45,9 +45,10 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.chant.aumnamahshivaya.DebugLaunch
 import app.chant.aumnamahshivaya.animation.easeInOut
 import app.chant.aumnamahshivaya.chant.Chant
+import app.chant.aumnamahshivaya.chant.Playback
+import app.chant.aumnamahshivaya.debug.DebugLaunch
 import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.KailashLight
 import app.chant.aumnamahshivaya.graphics.KindleLight
@@ -55,11 +56,10 @@ import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
 import app.chant.aumnamahshivaya.graphics.SkyView
-import app.chant.aumnamahshivaya.playback.Playback
-import app.chant.aumnamahshivaya.playback.PlaybackFailure
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.session.ChantSession.Phase
+import app.chant.aumnamahshivaya.session.PlaybackFailure
 import app.chant.aumnamahshivaya.session.SessionDisplay
 import app.chant.aumnamahshivaya.session.SessionDisplay.Mode
 import app.chant.aumnamahshivaya.theme.InkText

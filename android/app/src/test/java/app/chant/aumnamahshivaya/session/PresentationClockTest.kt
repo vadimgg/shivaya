@@ -1,4 +1,4 @@
-package app.chant.aumnamahshivaya.playback
+package app.chant.aumnamahshivaya.session
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
