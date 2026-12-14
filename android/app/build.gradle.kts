@@ -12,8 +12,8 @@ android {
         applicationId = "app.chant.aumnamahshivaya"
         minSdk = 27
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.1.0-beta.6"
+        versionCode = 7
+        versionName = "0.1.0-beta.7"
     }
 
     // Release is shrunk and optimized by R8, so pace and load times are judged on the build people get (Compose is
