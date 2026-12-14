@@ -58,7 +58,11 @@ final class ChantSwitch {
     private(set) var restingSince = Date()
     /// Since when Shiva's gusts have come (ShivaGusts).
     private(set) var gustsFrom = Date()
+    /// When Aum's name was tapped while its last drop was still playing out: the change waits for that drop to finish
+    /// (`tap`), and begins then. Nil with no tap waiting.
+    private(set) var queuedAt: Date?
     private var running: Task<Void, Never>?
+    private var queued: Task<Void, Never>?
 
     init(session: ChantSession) {
         self.session = session
@@ -69,11 +73,13 @@ final class ChantSwitch {
 
     /// A change under way, until its picture has settled.
     var isActive: Bool { handoff?.isActive == true }
+    /// A change under way, or one waiting for Aum's drop to play out: the start screen's other controls wait for it.
+    var isBusy: Bool { isActive || queuedAt != nil }
     /// The chant whose title is dissolving as the new one gathers.
     var leaving: Chant? { handoff?.phase == .revealing ? handoff?.from : nil }
     /// Aum's tapped drop, while it is on its way.
     var hasSwitchDrop: Bool { isActive && handoff?.dropAt != nil }
-    var beginBlocked: Bool { hasSwitchDrop || handoff?.phase == .gathering }
+    var beginBlocked: Bool { queuedAt != nil || hasSwitchDrop || handoff?.phase == .gathering }
     /// The drop carrying the change, on the resting rim's clock: Aum's picture shows it alone.
     var tappedDrop: KindleLight.RestingDrop? {
         guard let handoff, case let .drop(drop, _) = handoff.departure else { return nil }
@@ -98,6 +104,8 @@ final class ChantSwitch {
 
     func disappeared() {
         running?.cancel()
+        queued?.cancel()
+        queuedAt = nil
         blizzard?.reset()
     }
 
@@ -131,15 +139,50 @@ final class ChantSwitch {
     }
 
     /// A tap on the name: changes to the other chant, unless a change is under way. (Aum's title can take a tap once
-    /// it is fully visible, even while the snow is fading.)
+    /// it is fully visible, even while the snow is fading.) While Aum's last drop is still playing out (landed, its
+    /// light not yet folded back down to the rim), the tap waits for it: the drop finishes as it would have, untouched,
+    /// and the change then begins as from a tap on the rim alone (`queuedAt`). Further taps while it waits do nothing.
     func tap() {
-        guard session.screen.kind == .setup else { return }
+        guard session.screen.kind == .setup, queuedAt == nil else { return }
         let at = Date()
         if let handoff, handoff.isActive {
             guard handoff.from == .shivaShiva, let blizzard,
                   blizzard.elapsed >= handoff.effect.titleDelay + Self.titleGatheredAt * handoff.effect.titlePace
             else { return }
+        } else if isAum, dropPlayingOut(at: at) != nil {
+            queue(at: at)
+            return
         }
+        begin(at: at)
+    }
+
+    /// When Aum's last drop will have played out, while it is playing out at `at`; nil otherwise, and while another is
+    /// on its way (that one carries the change, `departure`).
+    private func dropPlayingOut(at: Date) -> Date? {
+        let since = at.timeIntervalSince(restingSince)
+        guard KindleLight.restingDropOnItsWay(since: since) == nil,
+              let done = KindleLight.restingDropPlayingOut(since: since) else { return nil }
+        return restingSince.addingTimeInterval(done)
+    }
+
+    /// Holds a tap on Aum's name, made at `at`, until its last drop has played out; then the change begins.
+    private func queue(at: Date) {
+        queuedAt = at
+        queued = Task {
+            while let done = dropPlayingOut(at: Date()) {
+                do {
+                    try await Task.sleep(for: .seconds(max(done.timeIntervalSinceNow, 0.001)))
+                } catch {
+                    return                                  // disappeared() has let the tap go
+                }
+            }
+            queuedAt = nil
+            if session.screen.kind == .setup { begin(at: Date()) }
+        }
+    }
+
+    /// Sets the change to the other chant off, for a tap at `at`.
+    private func begin(at: Date) {
         let phase: Handoff.Phase = isAum ? .dropping : .gathering
         let departure: Handoff.Departure
         if isAum {

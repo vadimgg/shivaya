@@ -60,6 +60,21 @@ import Testing
         #expect(chant.quietRim > 0.8, "the chant's rim glows on its Aum")
     }
 
+    /// A quiet screen's drop plays out from its landing until the light it brought has left the stone (what a tap on
+    /// Aum's name waits for, ChantSwitch).
+    @Test func restingDropPlaysOutUntilTheStoneHasFolded() {
+        let landed = 3.5 + KindleLight.restingDropTime
+        let done = landed + KindleLight.restingFolded
+        #expect(KindleLight.restingDropPlayingOut(since: 2) == nil, "before the first drop")
+        #expect(KindleLight.restingDropPlayingOut(since: landed - 0.01) == nil, "falling")
+        #expect(KindleLight.restingDropPlayingOut(since: landed) == done, "landed")
+        #expect(KindleLight.restingDropPlayingOut(since: done - 0.01) == done)
+        #expect(KindleLight.resting(since: done - 0.5).presence > 0)
+        #expect(KindleLight.restingDropPlayingOut(since: done) == nil, "played out")
+        let rim = KindleLight.resting(since: done)
+        #expect(rim.presence + rim.entering + rim.fed + rim.charge == 0, "the stone back to the rim alone")
+    }
+
     /// The quiet screens' rim alone is drawn 30 times a second; a drop and the session's light, 60.
     @Test func framesPerSecond() {
         #expect(KindleLight.resting(since: 2).framesPerSecond == 30, "before the first drop")

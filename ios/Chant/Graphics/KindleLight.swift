@@ -137,6 +137,18 @@ struct KindleLight {
         return nil
     }
 
+    /// How long after a quiet screen's drop lands the stone has folded back down to the rim alone (s).
+    static let restingFolded = 4.6
+
+    /// When the quiet screens' last drop will have played out, while it is playing out at `since`: landed, the light it
+    /// brought still in the stone, not yet folded back down to the rim (`restingFolded` after it landed); nil otherwise.
+    static func restingDropPlayingOut(since: Double) -> Double? {
+        guard let last = restingDrops(since: since).last else { return nil }
+        let landed = last + restingDropTime
+        let done = landed + restingFolded
+        return since >= landed && since < done ? done : nil
+    }
+
     /// The quiet screens' drops, at uneven intervals (never a beat): when the latest set off (nil before the first)
     /// and which it was, and when the next will. With `only`, that drop alone (the one carrying a change of chant).
     static func restingDrops(since: Double, only drop: RestingDrop? = nil) -> (last: Double?, index: Int, next: Double?) {
@@ -167,7 +179,7 @@ struct KindleLight {
         if drops, case let (setOff?, index, _) = restingDrops(since: since, only: drop) {
             let a = setOff + l.dropTime                                   // where it lands: its "Aum"
             let c = ChantTimeline.Cycle(aum: a, namah: a + 2.2, shivaya: a + 3.7, voiceEnd: a + 9.5)
-            let fade = faded(since, folded: a + 4.6)                     // back down to the rim
+            let fade = faded(since, folded: a + restingFolded)           // back down to the rim
             l.drop(setOff: setOff, index: index, t: since)
             l.presence = lit(c, t: since) * fade
             l.entering = entered(c, t: since) * fade

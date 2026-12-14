@@ -230,8 +230,6 @@ internal class ChantSwitch(
      * the change then begins as from a tap on the rim alone (`queuedAt`). Further taps while it waits do nothing.
      */
     fun tap() {
-        // TODO: [parity] iOS's ChantSwitch.tap still cuts a drop that is playing out short for a new one: give it
-        //  this wait.
         if (controls.phase.value !is ChantSession.Phase.Setup || queuedAt != null) return
         val at = clock()
         val current = handoff

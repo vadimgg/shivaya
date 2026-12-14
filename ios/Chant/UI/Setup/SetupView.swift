@@ -212,7 +212,7 @@ struct SetupView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!linesAway && change.isActive)
+        .disabled(!linesAway && change.isBusy)
         .accessibilityFocused($footerFocused)
         .accessibilityIdentifier(linesAway ? "settings-back" : "settings-open")
     }
@@ -226,7 +226,7 @@ struct SetupView: View {
 
     /// A tap on the chosen count opens the count panel, unless Settings is open or the chant is changing.
     func openCountPanel() {
-        guard countPanel == .closed, !showsSettings, !change.isActive else { return }
+        guard countPanel == .closed, !showsSettings, !change.isBusy else { return }
         countPanel = .open
     }
 
