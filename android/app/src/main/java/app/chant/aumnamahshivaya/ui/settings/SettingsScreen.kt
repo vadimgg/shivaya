@@ -76,8 +76,10 @@ import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences.AfterChant
 import app.chant.aumnamahshivaya.session.ChantPreferences.LengthOptions
 import app.chant.aumnamahshivaya.session.ChantPreferences.Visuals
+import app.chant.aumnamahshivaya.theme.DesignSize
 import app.chant.aumnamahshivaya.theme.InkText
 import app.chant.aumnamahshivaya.theme.LocalInk
+import app.chant.aumnamahshivaya.theme.ReadingSize
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.ui.components.ChantIcon
 import app.chant.aumnamahshivaya.ui.components.ClosingOverlay
@@ -329,7 +331,8 @@ private fun ReminderMore(
                     enter = fadeIn(SettingsMotion.revealed()) + expandVertically(SettingsMotion.revealed()),
                     exit = fadeOut(SettingsMotion.revealed()) + shrinkVertically(SettingsMotion.revealed()),
                 ) {
-                    ReminderTimeEditor(last.minute, reminder::remind)
+                    // its reel is spaced for its numbers at the theme's size
+                    DesignSize { ReminderTimeEditor(last.minute, reminder::remind) }
                 }
             }
         }
@@ -342,18 +345,21 @@ private fun ReminderMore(
  */
 private class LastMinute(var minute: Int)
 
-/** A section: its name in the accent's capitals, a heading, then its rows. */
+/** A section: its name in the accent's capitals, a heading, then its rows, in the system's font size. */
 @Composable
 private fun Group(title: String, order: Line, way: SettingsMotion.Way, content: @Composable ColumnScope.() -> Unit) {
-    Column {
-        InkText(
-            title, Tokens.Typography.label, LocalInk.current.accent(Tokens.Emphasis.Accent.normal),
-            Modifier
-                .padding(bottom = Metrics.sectionBottom.dp)
-                .settingsLine(way, order.ordinal)
-                .semantics { heading() },
-        )
-        content()
+    // in the system's font size, as the rest of the app's lettering isn't (DesignScale)
+    ReadingSize {
+        Column {
+            InkText(
+                title, Tokens.Typography.label, LocalInk.current.accent(Tokens.Emphasis.Accent.normal),
+                Modifier
+                    .padding(bottom = Metrics.sectionBottom.dp)
+                    .settingsLine(way, order.ordinal)
+                    .semantics { heading() },
+            )
+            content()
+        }
     }
 }
 

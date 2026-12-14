@@ -23,6 +23,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.media3.common.util.UnstableApi
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.session.ChantSession
+import app.chant.aumnamahshivaya.theme.DesignScale
 
 /**
  * The ways back into the app from outside it, each a PendingIntent to the one window with its own request code (its
@@ -77,8 +78,11 @@ class MainActivity : ComponentActivity() {
         hideSystemBars()
         if (savedInstanceState == null) DebugLaunch.read(this, intent)?.let(::requestDebugLaunch)
         setContent {
-            RootScreen(binding.binder, opening, openingTaken = { opening = null }, screensLaunch) {
-                screensLaunch = screensLaunch?.followedByStartScreen()
+            // laid out on the iPhone's width, scaled to the window (DesignScale)
+            DesignScale {
+                RootScreen(binding.binder, opening, openingTaken = { opening = null }, screensLaunch) {
+                    screensLaunch = screensLaunch?.followedByStartScreen()
+                }
             }
         }
     }

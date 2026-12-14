@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
@@ -60,39 +61,42 @@ internal fun <T> ChoicesPanel(
     val ink = LocalInk.current
     val density = LocalDensity.current
     Popup(placement, onDismissRequest = close, properties = PopupProperties(focusable = true)) {
-        // as it opens, TalkBack's focus moves to the chosen choice (iOS: `focused = selection` on appearing)
-        val chosenFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { if (selection in choices) chosenFocus.requestFocus() }
-        Column(
-            Modifier
-                .widthIn(max = with(density) { placement.maxWidth.toDp() })
-                .width(IntrinsicSize.Max)
-                .heightIn(max = with(density) { placement.maxHeight.toDp() })
-                .background(Color.Black, PanelShape)
-                .border(0.6.dp, ink.accent(Tokens.Emphasis.outline), PanelShape)
-                .clip(PanelShape)
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 6.dp)
-                .semantics { paneTitle = title },
-        ) {
-            for (choice in choices) {
-                val chosen = choice == selection
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = MIN_TAP)
-                        .then(if (chosen) Modifier.focusRequester(chosenFocus) else Modifier)
-                        .clickable(role = Role.Button) { choose(choice) }
-                        .semantics { selected = chosen }
-                        .padding(horizontal = 20.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    InkText(
-                        name(choice), Tokens.Typography.soft,
-                        if (chosen) ink.accent(Tokens.Emphasis.Accent.strong)
-                        else ink.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()),
-                        align = TextAlign.Start,
-                    )
+        // in the screen's own density, which the popup's window doesn't carry by itself (DesignScale, ReadingSize)
+        CompositionLocalProvider(LocalDensity provides density) {
+            // as it opens, TalkBack's focus moves to the chosen choice (iOS: `focused = selection` on appearing)
+            val chosenFocus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { if (selection in choices) chosenFocus.requestFocus() }
+            Column(
+                Modifier
+                    .widthIn(max = with(density) { placement.maxWidth.toDp() })
+                    .width(IntrinsicSize.Max)
+                    .heightIn(max = with(density) { placement.maxHeight.toDp() })
+                    .background(Color.Black, PanelShape)
+                    .border(0.6.dp, ink.accent(Tokens.Emphasis.outline), PanelShape)
+                    .clip(PanelShape)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 6.dp)
+                    .semantics { paneTitle = title },
+            ) {
+                for (choice in choices) {
+                    val chosen = choice == selection
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = MIN_TAP)
+                            .then(if (chosen) Modifier.focusRequester(chosenFocus) else Modifier)
+                            .clickable(role = Role.Button) { choose(choice) }
+                            .semantics { selected = chosen }
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        InkText(
+                            name(choice), Tokens.Typography.soft,
+                            if (chosen) ink.accent(Tokens.Emphasis.Accent.strong)
+                            else ink.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()),
+                            align = TextAlign.Start,
+                        )
+                    }
                 }
             }
         }

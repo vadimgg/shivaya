@@ -46,6 +46,7 @@ import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.TextStyle
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.theme.inkTracking
+import app.chant.aumnamahshivaya.theme.wholeFade
 import app.chant.aumnamahshivaya.ui.components.LaidOutText
 import kotlin.math.PI
 import kotlin.math.sin
@@ -116,13 +117,13 @@ internal fun MantraTitle(
             Modifier
                 .padding(top = Tokens.Layout.Setup.mantraSpacing.dp)
                 .inkTracking(devanagari)
+                // drawn opaque and faded as a whole, so the headline shows no seams where its letters join
+                .wholeFade(devanagari) { (Emphasis.mantraDevanagari + 0.4 * pour()).toFloat() }
                 .drawWithContent {
                     val text = devanagariText.layout ?: return@drawWithContent
                     val p = pour()
-                    drawText(
-                        text, color = tone.accent(Emphasis.mantraDevanagari + 0.4 * p),
-                        shadow = Shadow(tone.accent(0.6 * p), Offset.Zero, shine),
-                    )
+                    val shown = Emphasis.mantraDevanagari + 0.4 * p
+                    drawText(text, color = tone.accent, shadow = Shadow(tone.accent(0.6 * p / shown), Offset.Zero, shine))
                 },
             Ink.style(devanagari).copy(
                 textAlign = TextAlign.Center,

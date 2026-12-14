@@ -5,7 +5,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -19,8 +23,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The app's lettering, as iOS's Ink: carved capitals (Cinzel), Devanagari (Tiro), and Cormorant Garamond for the numbers
  * and the softer words. Its text styles, named by role, come from the theme (Tokens.Typography): `Ink.style` makes one a
- * Compose text style, its size and tracking in sp, so the text follows the system's font scale as iOS's follows
- * Dynamic Type. Its tones come from the screen's palette (LocalInk).
+ * Compose text style, its size and tracking in sp: sp the screens' own, scaled from the iPhone's layout (DesignScale), and
+ * in Settings' rows the system's font size besides (ReadingSize). Its tones come from the screen's palette (LocalInk).
  */
 internal object Ink {
     /**
@@ -66,10 +70,42 @@ internal object Ink {
 internal val LocalInk = compositionLocalOf { InkPalette.of(Chant.AUM_NAMAH_SHIVAYA) }
 
 
-/** SwiftUI includes the last character's tracking in the text's layout width. */
+/**
+ * Room for a style's tracking beside its text, as SwiftUI counts the last letter's tracking in the text's width. Android
+ * spaces the letters evenly about their middle, so centred text takes that room half on each side and its capitals sit
+ * on the centre (BEGIN in its capsule); SwiftUI's, all after the last letter, would leave them half a space to the left.
+ * Text set to one side keeps its first letter at that side.
+ */
 @Composable
-internal fun Modifier.inkTracking(style: TextStyle): Modifier =
-    if (style.tracking > 0) padding(end = with(LocalDensity.current) { style.tracking.sp.toDp() }) else this
+internal fun Modifier.inkTracking(style: TextStyle, align: TextAlign = TextAlign.Center): Modifier {
+    if (style.tracking <= 0) return this
+    val tracking = with(LocalDensity.current) { style.tracking.sp.toDp() }
+    return when (align) {
+        TextAlign.Center -> padding(horizontal = tracking / 2)
+        TextAlign.End, TextAlign.Right -> padding(start = tracking)
+        else -> padding(end = tracking)
+    }
+}
+
+/**
+ * Devanagari's letters overlap where the headline joins them, so in a translucent tone each join would show as a
+ * brighter seam: drawn opaque, the line is faded as a whole (`alpha`, read as it is drawn). Other faces pass as they are.
+ */
+internal fun Modifier.wholeFade(style: TextStyle, alpha: () -> Float): Modifier =
+    if (style.face != TextStyle.Face.DEVANAGARI) this
+    else drawWithContent {
+        // a layer reaching a line's height past the text, for the vowel signs that rise above it and hang below
+        val reach = size.height
+        val fade = Paint().apply { this.alpha = alpha() }
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(Rect(-reach, -reach, size.width + reach, size.height + reach), fade)
+            drawContent()
+            canvas.restore()
+        }
+    }
+
+/** The tone a line is drawn in within wholeFade: opaque where the line is faded as a whole. */
+private fun TextStyle.drawn(color: Color): Color = if (face == TextStyle.Face.DEVANAGARI) color.copy(alpha = 1f) else color
 
 /**
  * Text in a theme style and a tone (iOS: `Text(…).ink(style).foregroundStyle(…)`), centred as the screens set it, or
@@ -83,7 +119,10 @@ internal fun InkText(
     modifier: Modifier = Modifier,
     align: TextAlign = TextAlign.Center,
 ) {
-    BasicText(text, modifier.inkTracking(style), Ink.style(style).copy(color = color, textAlign = align))
+    BasicText(
+        text, modifier.inkTracking(style, align).wholeFade(style) { color.alpha },
+        Ink.style(style).copy(color = style.drawn(color), textAlign = align),
+    )
 }
 
 /** InkText, its tone read as it is drawn (lettering in the light passing), so a change of tone composes nothing. */
@@ -95,7 +134,10 @@ internal fun InkText(
     modifier: Modifier = Modifier,
     align: TextAlign = TextAlign.Center,
 ) {
-    BasicText(text, modifier.inkTracking(style), Ink.style(style).copy(textAlign = align), color = { color() })
+    BasicText(
+        text, modifier.inkTracking(style, align).wholeFade(style) { color().alpha },
+        Ink.style(style).copy(textAlign = align), color = { style.drawn(color()) },
+    )
 }
 
 /** A length in whole minutes, as iOS's formatMinutes: "under a minute", "25 min", "1 h 40 min". */
