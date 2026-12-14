@@ -1,7 +1,7 @@
 // The GLSL ES 3.00 port of ios/Chant/Graphics/Kindle.metal: this file holds what Kindle.metal declares outside its stage
 // functions (the uniforms' structs and the helpers), in its order and with its comments; each stage function is in its
 // own file, named after it (kindleVertex.vert or kindleFragment.frag), which
-// includes this one. The loader (SkyContext.kt) resolves the `#include` lines textually. A change on one side should be
+// includes this one. The loader (SkyPrograms.kt) resolves the `#include` lines textually. A change on one side should be
 // easy to find on the other: keep the names, the order and the comments as Metal's.
 //
 // The port's only departures from Metal, each in one place:

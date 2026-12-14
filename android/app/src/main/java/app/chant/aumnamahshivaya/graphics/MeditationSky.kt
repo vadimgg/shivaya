@@ -2,36 +2,20 @@ package app.chant.aumnamahshivaya.graphics
 
 import android.content.Context
 import android.content.res.AssetManager
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.chant.aumnamahshivaya.chant.Playback
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 /**
@@ -47,7 +31,7 @@ import kotlin.math.roundToInt
 internal fun MeditationSky(
     framesPerSecond: Int,
     state: (() -> MeditationSky.State)?,
-    stormAtlas: KailashRenderer.StormAtlas?,
+    stormAtlas: StormAtlas?,
     playback: Playback,
     resolution: SkyView.Resolution,
 ) {
@@ -88,7 +72,7 @@ internal object MeditationSky {
         val storm: ShivaStorm?,
         val reveal: KailashRenderer.Reveal?,
         val gust: Double,
-        val atlas: KailashRenderer.StormAtlas?,
+        val atlas: StormAtlas?,
     )
 
     /**
@@ -108,7 +92,7 @@ internal object MeditationSky {
         }
 
         fun frame(
-            state: (() -> State)?, stormAtlas: KailashRenderer.StormAtlas?, framesPerSecond: Int, context: Context,
+            state: (() -> State)?, stormAtlas: StormAtlas?, framesPerSecond: Int, context: Context,
         ): SkyView.Frame {
             val now = System.nanoTime()
             val dt = if (last == 0L) 0.0 else ((now - last) / 1e9).coerceIn(0.0, 0.1)
@@ -200,178 +184,4 @@ internal fun ShivaBackdrop(
 internal object ShivaBackdrop {
     /** The snow: as painted, or with the storm baked in Blender (its atlas held while this shows: the session's). */
     enum class Storm { PAINTED, BAKED }
-}
-
-/**
- * Shiva's storm atlas while `hold` (iOS: a view's state holding StormAtlasStore's atlas): loaded if no screen holds it
- * yet, and held for as long as the calling screen shows, or until `hold` turns false; null until it has loaded (or if
- * it can't be).
- */
-@Composable
-internal fun rememberStormAtlas(hold: Boolean): KailashRenderer.StormAtlas? {
-    val context = LocalContext.current.applicationContext
-    val atlas by produceState<KailashRenderer.StormAtlas?>(null, hold) {
-        value = null
-        if (!hold) return@produceState
-        val atlas = StormAtlasStore.atlas(context) ?: return@produceState
-        value = atlas
-        try {
-            awaitCancellation()
-        } finally {
-            StormAtlasStore.letGo()
-        }
-    }
-    return atlas
-}
-
-/**
- * Shiva's storm atlas (about 65 MB of GPU memory with its colour planes), loaded when a screen asks for it and kept only
- * while one holds it: Shiva's start screen (readying its session) and the session itself. An Aum Namah Shivaya session
- * lets it go. Used on the main thread. Each plane is streamed into its texture a row of tiles at a time: its storage
- * made on the GL thread, each band decoded off it and uploaded on it, so neither the whole plane is held in memory nor
- * the GL thread kept from the skies for long. If it can't be loaded (a missing or malformed PNG, no memory for it, no
- * GL), the log says why and the session draws without the baked storm.
- */
-internal object StormAtlasStore {
-    private val store = SharedLoad(
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-        release = { atlas: KailashRenderer.StormAtlas ->
-            SkyContext.run { atlas.release() }
-            Log.i(SKY_LOG, "Storm atlas let go")
-        },
-        failed = { error -> Log.e(SKY_LOG, "No storm atlas: the session's storm isn't drawn", error) },
-    )
-
-    /** The atlas, held by the caller until it lets it go (`letGo`), once for each atlas it was given; null if it can't be. */
-    suspend fun atlas(context: Context): KailashRenderer.StormAtlas? = store.hold { load(context.applicationContext) }
-
-    /** Lets go of the atlas for one holder: with none left, its textures go. */
-    fun letGo() = store.letGo()
-
-    private suspend fun load(context: Context): KailashRenderer.StormAtlas? {
-        val started = System.nanoTime()
-        val storm = KailashTuning.current(context.assets)?.storm ?: run {
-            Log.w(SKY_LOG, "No storm atlas: kailash.json is missing or malformed")
-            return null
-        }
-        val maxTextureSize = SkyContext.call { if (SkyContext.prepare()) SkyContext.maxTextureSize else 0 }
-        if (maxTextureSize == 0) return null
-        val layout = KailashRenderer.stormLayout(storm, maxTextureSize)
-        if (layout.isScaled) {
-            Log.i(SKY_LOG, "The storm atlas is ${layout.blue.fromWidth}×${layout.blue.fromHeight}, more than " +
-                "GL_MAX_TEXTURE_SIZE $maxTextureSize: scaled to ${layout.blue.width}×${layout.blue.height}")
-        }
-        val blue = stream(context.assets, "kailash-storm.png", layout.blue) ?: run {
-            Log.w(SKY_LOG, "No storm atlas: the session's storm isn't drawn")
-            return null
-        }
-        val chroma = try {
-            stream(context.assets, "kailash-storm-chroma.png", layout.chroma)
-        } catch (error: Throwable) {
-            SkyContext.run { KailashRenderer.deleteStormTexture(blue) }
-            throw error
-        }
-        Log.i(SKY_LOG, "Storm atlas ready in ${(System.nanoTime() - started) / 1_000_000} ms")
-        return KailashRenderer.StormAtlas(blue, chroma, layout.storm)
-    }
-
-    /**
-     * `plane` streamed from its PNG `name` into a new texture, a band at a time; null, with the reason in the log, if
-     * the PNG is missing or isn't as packed, or the GPU can't hold it. Its texture goes if it fails or is cancelled.
-     */
-    private suspend fun stream(assets: AssetManager, name: String, plane: KailashRenderer.StormAtlas.Plane): Int? {
-        val texture = SkyContext.call(
-            undo = { made -> made?.let(KailashRenderer::deleteStormTexture) },
-        ) { KailashRenderer.stormTexture(plane) } ?: return null
-        try {
-            val band = ByteBuffer.allocateDirect(plane.bandBytes)
-            withContext(Dispatchers.IO) { StormPlaneReader(assets.open(name), plane) }.use { reader ->
-                for (i in 0 until plane.rows) {
-                    withContext(Dispatchers.IO) { reader.readBand(band) }
-                    SkyContext.call { KailashRenderer.uploadBand(texture, plane, i, band) }
-                }
-            }
-            return texture
-        } catch (error: Throwable) {
-            SkyContext.run { KailashRenderer.deleteStormTexture(texture) }
-            if (error !is IOException) throw error
-            Log.w(SKY_LOG, "$name is missing, or isn't an 8-bit grey PNG of ${plane.fromWidth} × ${plane.fromHeight}: " +
-                "${error.message}")
-            return null
-        }
-    }
-
-}
-
-/**
- * Something loaded once while anyone holds it and let go when the last holder does (StormAtlasStore's bookkeeping): a
- * holder asking while it loads waits for the same load. A load that fails, by returning null or throwing anything at
- * all (said through `failed`), gives every waiting holder null and holds nothing, and the next to ask loads it again.
- * Used on one thread.
- */
-internal class SharedLoad<T : Any>(
-    private val scope: CoroutineScope,
-    private val release: (T) -> Unit,
-    private val failed: (Throwable) -> Unit,
-) {
-    private var held: T? = null
-    private var loading: Deferred<T?>? = null
-
-    /** How many hold it, or are waiting for it. */
-    var holders = 0
-        private set
-
-    /** It, loaded with `load` if no one holds it, held until `letGo`; null if it couldn't be loaded. */
-    suspend fun hold(load: suspend () -> T?): T? {
-        holders += 1
-        var kept = false
-        try {
-            held?.let {
-                kept = true
-                return it
-            }
-            // started only once it is `loading`, so a load ending at once (on an immediate dispatcher) finds itself there
-            val loaded = (loading ?: scope.async(start = CoroutineStart.LAZY) { loadOnce(load) }.also { loading = it })
-                .await()
-            kept = loaded != null
-            return loaded
-        } finally {
-            if (!kept) letGo()                    // failed, or the caller went while waiting
-        }
-    }
-
-    /**
-     * Lets go for one holder: with none left, it is released, or, still loading, its load is cancelled (Shiva's start
-     * screen shown for a moment doesn't stream the whole atlas only to delete it) and the next holder loads it afresh.
-     */
-    fun letGo() {
-        holders -= 1
-        if (holders > 0) return
-        loading?.let {
-            loading = null
-            it.cancel()
-        }
-        val value = held ?: return
-        held = null
-        release(value)
-    }
-
-    private suspend fun loadOnce(load: suspend () -> T?): T? {
-        val job = currentCoroutineContext()[Job]
-        val value = try {
-            load()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            failed(error)
-            null
-        } finally {
-            if (loading === job) loading = null                 // a cancelled load has already made way for the next
-        }
-        if (value != null) {
-            // a load cancelled once it had finished, or every holder gone meanwhile: nobody is to hold it
-            if (job?.isActive == false || holders == 0) release(value) else held = value
-        }
-        return value
-    }
 }

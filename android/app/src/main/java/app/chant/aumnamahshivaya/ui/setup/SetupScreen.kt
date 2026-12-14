@@ -54,7 +54,7 @@ import app.chant.aumnamahshivaya.graphics.BakedBlizzard
 import app.chant.aumnamahshivaya.graphics.BlizzardPlayback
 import app.chant.aumnamahshivaya.graphics.BlizzardWeather
 import app.chant.aumnamahshivaya.graphics.KailashTuning
-import app.chant.aumnamahshivaya.graphics.KindleRenderer
+import app.chant.aumnamahshivaya.graphics.KindlePlacement
 import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.rememberStormAtlas
@@ -309,7 +309,7 @@ internal fun SetupScreen(
                 Backdrop(change, aum, screen, waveOrigin, backdropPlayback, warmCrown) {
                     // where the drop gathers, in the painting's image px: just beneath the title's foot
                     val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
-                    KindleRenderer.imageY(aum, y.toDouble(), Stage.kindleY)
+                    KindlePlacement.imageY(aum, y.toDouble(), Stage.kindleY)
                 }
             }
             change.blizzard?.let { blizzard ->

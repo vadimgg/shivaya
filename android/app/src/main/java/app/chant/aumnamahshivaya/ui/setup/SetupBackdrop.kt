@@ -31,7 +31,7 @@ import app.chant.aumnamahshivaya.graphics.BlizzardPlayback
 import app.chant.aumnamahshivaya.graphics.BlizzardWeather
 import app.chant.aumnamahshivaya.graphics.KailashLight
 import app.chant.aumnamahshivaya.graphics.KindleLight
-import app.chant.aumnamahshivaya.graphics.KindleRenderer
+import app.chant.aumnamahshivaya.graphics.KindlePlacement
 import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
 /** Where the change's wave starts (fractions of the screen): where Aum's drop lands on the stone. */
 internal fun waveOrigin(aum: AumTuning, screen: Size): Offset {
     if (screen.width <= 0 || screen.height <= 0) return Offset(0.5f, 0.5f)
-    val hit = KindleRenderer.dropImpact(aum, screen.width.toDouble(), screen.height.toDouble(), Stage.kindleY)
+    val hit = KindlePlacement.dropImpact(aum, screen.width.toDouble(), screen.height.toDouble(), Stage.kindleY)
     return Offset(hit.x / screen.width, hit.y / screen.height)
 }
 

@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.lerp
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.graphics.AumTuning
-import app.chant.aumnamahshivaya.graphics.KindleRenderer
+import app.chant.aumnamahshivaya.graphics.KindlePlacement
 import app.chant.aumnamahshivaya.theme.Color
 import app.chant.aumnamahshivaya.theme.Stage
 import app.chant.aumnamahshivaya.theme.Tokens
@@ -89,7 +89,7 @@ private fun landing(screen: Intro.Screen, skyShown: Boolean, aum: AumTuning?, si
     if (start?.chant != Chant.AUM_NAMAH_SHIVAYA || !skyShown || aum == null || size == IntSize.Zero) {
         return Intro.Landing.Fade(holds = start != null)
     }
-    val (center, side) = KindleRenderer.onScreen(
+    val (center, side) = KindlePlacement.onScreen(
         aum, aum.splashRim, size.width.toDouble(), size.height.toDouble(), Stage.kindleY,
     )
     return Intro.Landing.Rim(center, side.toFloat())

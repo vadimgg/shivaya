@@ -6,7 +6,6 @@ import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -16,19 +15,14 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.chant.aumnamahshivaya.chant.Chant
-import app.chant.aumnamahshivaya.chant.ChantTimeline
 import app.chant.aumnamahshivaya.debug.DebugLaunch
 import app.chant.aumnamahshivaya.debug.applyDebugAutostart
-import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.KailashChoreography
-import app.chant.aumnamahshivaya.graphics.KailashTuning
 import app.chant.aumnamahshivaya.platform.AppEntry
 import app.chant.aumnamahshivaya.platform.AppStore
 import app.chant.aumnamahshivaya.platform.Notifications
 import app.chant.aumnamahshivaya.playback.ChantLiveActivity
-import app.chant.aumnamahshivaya.playback.LoopLevel
 import app.chant.aumnamahshivaya.playback.Media3ChantPlayer
-import app.chant.aumnamahshivaya.playback.PLAYBACK_LOG
 import app.chant.aumnamahshivaya.playback.SystemPlayback
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.PlaybackClock
@@ -191,27 +185,12 @@ class ChantPlaybackService : MediaSessionService() {
         }
 
         assetWorker.execute {
-            val timelines = buildMap {
-                for (chant in Chant.entries) {
-                    val timeline = ChantTimeline.load(assets, chant)
-                    if (timeline != null) put(chant, timeline) else Log.w(PLAYBACK_LOG, "Invalid timings for ${chant.title}")
-                }
-            }
-            // Aum's numbers: a bundled file, which must be there (as iOS's AumTuning.current)
-            val aum = AumTuning.current(assets) ?: error("aum.json missing, or malformed")
-            // the voice's loudness through each loop that has it, for the sky (iOS reads the player's meter)
-            val levels = Chant.entries.mapNotNull { chant -> LoopLevel.load(assets, chant)?.let { chant to it } }.toMap()
-            // Shiva's choreography, once, as iOS's ChantApp builds it
-            val kailash = timelines[Chant.SHIVA_SHIVA]?.let { shiva ->
-                val tuning = KailashTuning.current(assets)
-                if (tuning == null) Log.w(PLAYBACK_LOG, "Invalid kailash.json")
-                tuning?.let { KailashChoreography(shiva, it) }
-            }
+            val loaded = ChantAssets.load(assets)
             handler.post {
                 if (assetWorker.isShutdown) return@post
-                chantPlayer.loopLevels = levels
-                chantSession.prepare(timelines, aum)
-                preparedKailash.value = kailash
+                chantPlayer.loopLevels = loaded.levels
+                chantSession.prepare(loaded.timelines, loaded.aum)
+                preparedKailash.value = loaded.kailash
                 assetsLoaded = AssetLoad.LOADED
                 applyDebugLaunch()
             }

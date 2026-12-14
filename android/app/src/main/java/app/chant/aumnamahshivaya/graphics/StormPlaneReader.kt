@@ -18,7 +18,7 @@ import kotlin.math.min
  * when the plane's texture is smaller. Only a band is held. Off the main and GL threads; throws IOException if the PNG
  * isn't as packed.
  */
-internal class StormPlaneReader(stream: InputStream, private val plane: KailashRenderer.StormAtlas.Plane) : AutoCloseable {
+internal class StormPlaneReader(stream: InputStream, private val plane: StormAtlas.Plane) : AutoCloseable {
     private val data = DataInputStream(stream.buffered(1 shl 16))
     private val inflater = Inflater()
     private var row = ByteArray(plane.fromWidth + 1)
@@ -142,7 +142,7 @@ internal class StormPlaneReader(stream: InputStream, private val plane: KailashR
          * each), each tile on its own (an average over the pixels each new one covers), so no tile's light bleeds into
          * its neighbour's.
          */
-        fun shrinkBand(source: ByteArray, plane: KailashRenderer.StormAtlas.Plane, out: ByteBuffer) {
+        fun shrinkBand(source: ByteArray, plane: StormAtlas.Plane, out: ByteBuffer) {
             val (fromWidth, fromHeight) = plane.fromTile
             val (tileWidth, tileHeight) = plane.tile
             val sx = fromWidth.toDouble() / tileWidth

@@ -12,10 +12,8 @@ import app.chant.aumnamahshivaya.session.ChantPlayer.End
 import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.session.PlaybackClock
 import app.chant.aumnamahshivaya.session.PresentationClock
-import app.chant.aumnamahshivaya.session.SessionPlan
 import app.chant.aumnamahshivaya.session.PlaybackEvent
 import kotlin.math.abs
-import kotlin.math.pow
 
 /** The log tag of the chant's playback: its loading and its failures. */
 internal const val PLAYBACK_LOG = "ChantPlayback"
@@ -58,11 +56,9 @@ internal class ChantRecording(
     private var frozenAt: Double? = null
     private val tick = Runnable(::updatePosition)
     private val presentation = PresentationClock()
-    private var level = 0.0
-    /** When the level was last asked (System.nanoTime, in seconds); null before the first time. */
-    private var levelSampledAt: Double? = null
+    private val voiceLevel = VoiceLevelMeter()
 
-    /** Plays from the start, rising in over [FADE_IN] seconds. */
+    /** Plays from the start, rising in over [RecordingFades.FADE_IN] seconds. */
     fun start() {
         player.addListener(this)
         try {
@@ -93,7 +89,7 @@ internal class ChantRecording(
         player.play()
     }
 
-    /** Stop: it fades away over [STOP_FADE] seconds while it plays, or ends at once if it doesn't. */
+    /** Stop: it fades away over [RecordingFades.STOP_FADE] seconds while it plays, or ends at once if it doesn't. */
     fun fadeAway() {
         if (state == State.RELEASED) return
         if (!player.isPlaying) {
@@ -140,13 +136,9 @@ internal class ChantRecording(
      */
     fun sampleLevel(): Double {
         val nowNanos = System.nanoTime()
-        val now = nowNanos / 1e9
-        val steps = levelSampledAt?.let { (now - it).coerceIn(0.0, 0.1) * 60 } ?: 1.0
-        levelSampledAt = now
         val at = presentation.elapsedAt(nowNanos)?.rem(run.timeline.duration) ?: player.currentPosition / 1_000.0
         val target = if (player.isPlaying) loopLevel?.at(at) ?: 0.0 else null
-        level = smoothed(level, target, steps)
-        return level
+        return voiceLevel.sample(nowNanos, target)
     }
 
     /** Lets go of the player's callbacks and its tick. Nothing is reported after. */
@@ -234,19 +226,19 @@ internal class ChantRecording(
         val limit = run.limit
         when {
             stop != null -> {
-                val fraction = (SystemClock.uptimeMillis() - stop.startedAt) / 1_000.0 / STOP_FADE
+                val fraction = (SystemClock.uptimeMillis() - stop.startedAt) / 1_000.0 / RecordingFades.STOP_FADE
                 if (fraction >= 1.0 || !clock.isAdvancing) {
                     finish(End.Stopped)
                     return
                 }
-                setVolume(fadingAway(stop.volume.toDouble(), fraction))
+                setVolume(RecordingFades.fadingAway(stop.volume.toDouble(), fraction))
             }
             clock.isAdvancing -> {
                 if (limit != null && reachedEnd(clock.elapsed, limit.endTime)) {
                     finish(End.Played(limit.endTime))
                     return
                 }
-                setVolume(volume(clock.elapsed, limit))
+                setVolume(RecordingFades.volume(clock.elapsed, limit))
             }
         }
         onClock(if (frozenAt == null) presentation.read(clock) else clock)
@@ -270,24 +262,8 @@ internal class ChantRecording(
     companion object {
         private const val TAG = PLAYBACK_LOG
 
-        /** Seconds the chant takes to rise in at the start. */
-        private const val FADE_IN = 2.5
-
-        /** Seconds it takes to fade away on Stop. */
-        private const val STOP_FADE = 0.8
-
         /** How often the clock and the fades are updated while it plays (Handler's milliseconds). */
         private const val TICK_MILLISECONDS = 100L
-
-        /**
-         * The chant's volume `elapsed` seconds into the session, 0…1 (before a debug jump's): rising over [FADE_IN] at
-         * the start, and falling linearly after the last recitation, from the limit's fadeAt to its endTime.
-         */
-        internal fun volume(elapsed: Double, limit: SessionPlan.Limit?): Double {
-            val fadeIn = elapsed / FADE_IN
-            val fadeOut = limit?.let { (it.endTime - elapsed) / (it.endTime - it.fadeAt) } ?: 1.0
-            return minOf(fadeIn, fadeOut).coerceIn(0.0, 1.0)
-        }
 
         /**
          * Whether `elapsed` seconds into the session is at its end (`endTime`, the limit's), which ChantSession reads as
@@ -301,18 +277,5 @@ internal class ChantRecording(
          */
         internal fun elapsed(completedLoops: Long, loopDuration: Double, positionMillis: Long): Double =
             completedLoops * loopDuration + positionMillis / 1_000.0
-
-        /** A Stop's fade, `fraction` of the way through [STOP_FADE]: falling linearly from the volume it stood at. */
-        internal fun fadingAway(from: Double, fraction: Double): Double = from * (1 - fraction).coerceIn(0.0, 1.0)
-
-        /**
-         * The level `steps` 60ths of a second on from `level`, toward `target` (rising by a quarter of the way a step,
-         * falling by 0.06), or with no target (not playing) dying away by 0.9 a step, as iOS's sampleLevel.
-         */
-        internal fun smoothed(level: Double, target: Double?, steps: Double): Double {
-            if (target == null) return level * 0.9.pow(steps)
-            val rate = if (target > level) 0.25 else 0.06
-            return level + (target - level) * (1 - (1 - rate).pow(steps))
-        }
     }
 }

@@ -20,8 +20,8 @@ import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.ChantTimeline
 import app.chant.aumnamahshivaya.chant.Playback
-import app.chant.aumnamahshivaya.graphics.KindleRenderer
 import app.chant.aumnamahshivaya.graphics.MantraAtlas
+import app.chant.aumnamahshivaya.graphics.ShivaLyricRenderer
 import app.chant.aumnamahshivaya.graphics.SkyView
 import app.chant.aumnamahshivaya.theme.InkPalette
 import app.chant.aumnamahshivaya.theme.Stage
@@ -92,7 +92,7 @@ internal fun ShivaLyrics(timeline: ChantTimeline, playback: Playback, sample: ()
     }
 }
 
-/** ShivaLyrics' timing, its masks and its layout (iOS: ShivaLyrics' statics); its GL drawing is KindleRenderer.Lyric. */
+/** ShivaLyrics' timing, its masks and its layout (iOS: ShivaLyrics' statics); its GL drawing is ShivaLyricRenderer. */
 internal object ShivaLyrics {
     /** The light of a sung word: its print, its wider glow, its rise (pt) and the stage's soft edge (pt). */
     data class Level(val ink: Double, val glow: Double, val offset: Double, val maskEdge: Double)
@@ -131,6 +131,6 @@ internal object ShivaLyrics {
      * Kindle's shivaLyric over the word's masks, made once on the sky's GL thread the first time a word is drawn (on
      * that thread); null if its shader doesn't build.
      */
-    fun made(assets: AssetManager, image: MantraAtlas.GlowImage): KindleRenderer.Lyric? =
-        KindleRenderer.Lyric.made(assets, image, split = subline - 15, light = palette.light, accent = palette.accent)
+    fun made(assets: AssetManager, image: MantraAtlas.GlowImage): ShivaLyricRenderer? =
+        ShivaLyricRenderer.made(assets, image, split = subline - 15, light = palette.light, accent = palette.accent)
 }

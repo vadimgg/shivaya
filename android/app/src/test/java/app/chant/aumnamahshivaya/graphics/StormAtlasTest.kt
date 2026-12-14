@@ -21,7 +21,7 @@ class StormAtlasTest {
 
     @Test
     fun keepsTheAtlasAsPackedWhenTheGpuTakesIt() {
-        val layout = KailashRenderer.stormLayout(storm, 16384)
+        val layout = StormAtlas.stormLayout(storm, 16384)
         assertFalse(layout.isScaled)
         assertEquals(6912 to 7680, layout.blue.width to layout.blue.height)
         assertEquals(4608 to 2592, layout.chroma.width to layout.chroma.height)
@@ -34,7 +34,7 @@ class StormAtlasTest {
 
     @Test
     fun scalesBothPlanesByOneScaleToFitTheGpu() {
-        val layout = KailashRenderer.stormLayout(storm, 4096)
+        val layout = StormAtlas.stormLayout(storm, 4096)
         assertTrue(layout.isScaled)
         // 4096 / 7680 of each tile, rounded down, so both fit
         assertEquals(153 to 170, layout.blue.tile)
@@ -49,13 +49,13 @@ class StormAtlasTest {
 
     @Test
     fun readsTheChromaPlaneBandByBandAsAWholeDecodeReadsIt() =
-        readsBandByBand(KailashRenderer.stormLayout(storm, 16384).chroma, "kailash-storm-chroma.png")
+        readsBandByBand(StormAtlas.stormLayout(storm, 16384).chroma, "kailash-storm-chroma.png")
 
     @Test
     fun readsTheBluePlaneBandByBandAsAWholeDecodeReadsIt() =
-        readsBandByBand(KailashRenderer.stormLayout(storm, 16384).blue, "kailash-storm.png")
+        readsBandByBand(StormAtlas.stormLayout(storm, 16384).blue, "kailash-storm.png")
 
-    private fun readsBandByBand(plane: KailashRenderer.StormAtlas.Plane, name: String) {
+    private fun readsBandByBand(plane: StormAtlas.Plane, name: String) {
         val file = Shared.file("chant-assets/$name")
         val image = ImageIO.read(file)
         val whole = ByteArray(plane.width * plane.height)
@@ -74,7 +74,7 @@ class StormAtlasTest {
     @Test
     fun readsAScaledPlaneBandByBandAsTheWholeDecodeScaledDown() {
         // what a GPU with GL_MAX_TEXTURE_SIZE below 7680 gets: each band's rows gathered, then scaled tile by tile
-        val plane = KailashRenderer.stormLayout(storm, 4096).chroma
+        val plane = StormAtlas.stormLayout(storm, 4096).chroma
         assertTrue(plane.isScaled)
         val file = Shared.file("chant-assets/kailash-storm-chroma.png")
         val image = ImageIO.read(file)
@@ -94,7 +94,7 @@ class StormAtlasTest {
 
     @Test
     fun scalesEachBandDownTileByTileAsTheWholePlaneWas() {
-        val plane = KailashRenderer.StormAtlas.Plane(columns = 3, rows = 1, fromTile = 7 to 5, tile = 3 to 2)
+        val plane = StormAtlas.Plane(columns = 3, rows = 1, fromTile = 7 to 5, tile = 3 to 2)
         val source = ByteArray(plane.fromBandBytes) { ((it * 37 + it / 21 * 11) % 256).toByte() }
         val out = ByteBuffer.allocate(plane.bandBytes)
         StormPlaneReader.shrinkBand(source, plane, out)
@@ -102,7 +102,7 @@ class StormAtlasTest {
     }
 
     /** The whole-plane scaling the app used before streaming, on one band. */
-    private fun reference(source: ByteArray, plane: KailashRenderer.StormAtlas.Plane): ByteArray {
+    private fun reference(source: ByteArray, plane: StormAtlas.Plane): ByteArray {
         val (fromWidth, fromHeight) = plane.fromTile
         val (tileWidth, tileHeight) = plane.tile
         val sx = fromWidth.toDouble() / tileWidth
@@ -125,13 +125,13 @@ class StormAtlasTest {
 
     @Test(expected = IOException::class)
     fun refusesWhatIsntAPng() {
-        val plane = KailashRenderer.stormLayout(storm, 16384).chroma
+        val plane = StormAtlas.stormLayout(storm, 16384).chroma
         StormPlaneReader(ByteArrayInputStream(ByteArray(64)), plane).use { it.readBand(ByteBuffer.allocate(plane.bandBytes)) }
     }
 
     @Test
     fun aReaderRefusingWhatIsntAPngClosesItsStream() {
-        val plane = KailashRenderer.stormLayout(storm, 16384).chroma
+        val plane = StormAtlas.stormLayout(storm, 16384).chroma
         var closed = false
         val stream = object : ByteArrayInputStream(ByteArray(4)) {
             override fun close() {
@@ -144,7 +144,7 @@ class StormAtlasTest {
 
     @Test(expected = IOException::class)
     fun refusesAPlaneOfAnotherSize() {
-        val plane = KailashRenderer.stormLayout(storm, 16384).blue        // the chroma file isn't the blue plane's size
+        val plane = StormAtlas.stormLayout(storm, 16384).blue        // the chroma file isn't the blue plane's size
         StormPlaneReader(Shared.file("chant-assets/kailash-storm-chroma.png").inputStream(), plane).use {
             it.readBand(ByteBuffer.allocate(plane.bandBytes))
         }

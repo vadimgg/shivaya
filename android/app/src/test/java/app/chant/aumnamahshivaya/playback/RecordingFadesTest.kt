@@ -13,32 +13,32 @@ class RecordingFadesTest {
 
     @Test
     fun risesInOverTheFirstSeconds() {
-        assertEquals(0.0, ChantRecording.volume(0.0, limit), 1e-12)
-        assertEquals(0.5, ChantRecording.volume(1.25, limit), 1e-12)
-        assertEquals(1.0, ChantRecording.volume(2.5, limit), 1e-12)
-        assertEquals(1.0, ChantRecording.volume(20.0, limit), 1e-12)
+        assertEquals(0.0, RecordingFades.volume(0.0, limit), 1e-12)
+        assertEquals(0.5, RecordingFades.volume(1.25, limit), 1e-12)
+        assertEquals(1.0, RecordingFades.volume(2.5, limit), 1e-12)
+        assertEquals(1.0, RecordingFades.volume(20.0, limit), 1e-12)
     }
 
     @Test
     fun fadesOutAfterTheLastRecitation() {
-        assertEquals(1.0, ChantRecording.volume(40.0, limit), 1e-12)
-        assertEquals("half-way through the last fade", 0.5, ChantRecording.volume(45.0, limit), 1e-12)
-        assertEquals(0.0, ChantRecording.volume(50.0, limit), 1e-12)
-        assertEquals("never below silence", 0.0, ChantRecording.volume(51.0, limit), 1e-12)
+        assertEquals(1.0, RecordingFades.volume(40.0, limit), 1e-12)
+        assertEquals("half-way through the last fade", 0.5, RecordingFades.volume(45.0, limit), 1e-12)
+        assertEquals(0.0, RecordingFades.volume(50.0, limit), 1e-12)
+        assertEquals("never below silence", 0.0, RecordingFades.volume(51.0, limit), 1e-12)
     }
 
     @Test
     fun theLoopNeverFadesOut() {
-        assertEquals(1.0, ChantRecording.volume(100_000.0, null), 1e-12)
-        assertEquals(0.0, ChantRecording.volume(0.0, null), 1e-12)
+        assertEquals(1.0, RecordingFades.volume(100_000.0, null), 1e-12)
+        assertEquals(0.0, RecordingFades.volume(0.0, null), 1e-12)
     }
 
     @Test
     fun aStopFadesAwayFromWhereverItStood() {
-        assertEquals(0.6, ChantRecording.fadingAway(0.6, 0.0), 1e-12)
-        assertEquals(0.3, ChantRecording.fadingAway(0.6, 0.5), 1e-12)
-        assertEquals(0.0, ChantRecording.fadingAway(0.6, 1.0), 1e-12)
-        assertEquals(0.0, ChantRecording.fadingAway(0.6, 1.2), 1e-12)
+        assertEquals(0.6, RecordingFades.fadingAway(0.6, 0.0), 1e-12)
+        assertEquals(0.3, RecordingFades.fadingAway(0.6, 0.5), 1e-12)
+        assertEquals(0.0, RecordingFades.fadingAway(0.6, 1.0), 1e-12)
+        assertEquals(0.0, RecordingFades.fadingAway(0.6, 1.2), 1e-12)
     }
 
     @Test

@@ -4,8 +4,6 @@ import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.opengl.GLES30
 import android.util.Log
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 
 /**
  * Draws Aum's artwork (the GLSL port of Kindle.metal, android/app/src/main/shaders) for the screens'
@@ -49,7 +47,7 @@ internal class KindleRenderer private constructor(
         val w = width.toDouble()
         val h = height.toDouble()
         val rimOnly = l.isRimAlone && l.progress == 0.0
-        val placed = placement(aum, w, h, baseY)
+        val placed = KindlePlacement.placement(aum, w, h, baseY)
         u[KindleUniforms.w] = w
         u[KindleUniforms.h] = h
         u[KindleUniforms.ox] = placed.x
@@ -130,83 +128,6 @@ internal class KindleRenderer private constructor(
         }
     }
 
-    /**
-     * Shiva Shiva's sung word: Kindle's shivaLyric (shivaLyric.frag, Kindle.metal's on iOS) over the word's masks, into
-     * a view of its own (ShivaLyrics), with its slot's Devanagari line from `split` (pt) and its colours. Made once on
-     * the sky's GL thread (`made`) and used there.
-     */
-    class Lyric private constructor(
-        private val program: SkyProgram,
-        private val atlas: Int,
-        private val split: Float,
-        private val light: Color,
-        private val accent: Color,
-    ) {
-        /** shivaLyric's uniforms' locations, looked up once. */
-        private class Uniforms(program: SkyProgram) {
-            val width = program.location("width")
-            val slot = program.location("slot")
-            val slotLayout = program.location("slotLayout")
-            val level = program.location("level")
-            val mask = program.location("mask")
-            val light = program.location("light")
-            val accent = program.location("accent")
-            val top = program.location("top")
-            val opacity = program.location("opacity")
-            val viewHeight = program.location("viewHeight")
-        }
-
-        private val u = Uniforms(program)
-
-        init {
-            GLES30.glUseProgram(program.name)
-            program.sampler("atlas", 0)
-            GLES30.glUseProgram(0)
-        }
-
-        /**
-         * Draws the word into the current surface (`w` × `h` px, cleared: SkyContext.present), as shivaLyric fills iOS's
-         * rectangle: its print `ink` and wider `glow`, the stage's soft edge `maskEdge` and its rise `offset` (pt), the
-         * slot's top `top` px down the view, at `opacity`.
-         */
-        fun draw(w: Int, h: Int, ink: Double, glow: Double, maskEdge: Double, offset: Double, top: Float, opacity: Float) {
-            GLES30.glUseProgram(program.name)
-            GLES30.glUniform1f(u.width, w.toFloat())
-            GLES30.glUniform2f(u.slot, MantraAtlas.slotWidth.toFloat(), MantraAtlas.slotHeight.toFloat())
-            GLES30.glUniform3f(u.slotLayout, split, MantraAtlas.baseline.toFloat(), MantraAtlas.capHeight.toFloat())
-            GLES30.glUniform2f(u.level, ink.toFloat(), glow.toFloat())
-            GLES30.glUniform2f(u.mask, maskEdge.toFloat(), offset.toFloat())
-            uniform(u.light, light)
-            uniform(u.accent, accent)
-            GLES30.glUniform1f(u.top, top)
-            GLES30.glUniform1f(u.opacity, opacity)
-            GLES30.glUniform1f(u.viewHeight, h.toFloat())
-            SkyContext.bindTexture(0, atlas)
-            SkyContext.drawFullScreen()
-        }
-
-        private fun uniform(location: Int, color: Color) =
-            GLES30.glUniform4f(location, color.red, color.green, color.blue, color.alpha)
-
-        companion object {
-            private val lyric = GlOnce<Lyric>()
-
-            /** The lyric's shader and masks, made once on the GL thread; null if the shader doesn't build. */
-            fun made(
-                assets: AssetManager, image: MantraAtlas.GlowImage, split: Double, light: Color, accent: Color,
-            ): Lyric? =
-                lyric.get {
-                    val program = SkyContext.skyProgram(assets, "kindleVertex.vert", "shivaLyric.frag")
-                    if (program == null) Log.e(TAG, "shivaLyric doesn't build: Shiva's words aren't shown")
-                    program?.let {
-                        val texture = SkyContext.texture(SkyContext.Pixels(image.rgba, image.width, image.height),
-                            srgb = false, mipmaps = false)
-                        Lyric(it, texture, split.toFloat(), light, accent)
-                    }
-                }
-        }
-    }
-
     /** Must match KindleU in Kindle.glsl, field for field (iOS's KindleUniforms): its fields, named as there. */
     @Suppress("EnumEntryName")
     private enum class KindleUniforms {
@@ -224,37 +145,6 @@ internal class KindleRenderer private constructor(
         private const val RESTING_INDEX = 5
         private const val REST = 8
         private const val FRAME_DETAILS = 9
-
-        /** Where the painting lies: drawable px = (x, y) + image px × scale. */
-        private class Placement(val x: Double, val y: Double, val scale: Double)
-
-        /** The linga's foot (`aum.base`) at `baseY` of the height, centred. */
-        private fun placement(aum: AumTuning, w: Double, h: Double, baseY: Double): Placement {
-            val scale = h / aum.canvas[1] * aum.fill
-            return Placement(w / 2 - aum.base[0] * scale, h * baseY - aum.base[1] * scale, scale)
-        }
-
-        /** The shader's drop endpoint projected into the full drawable (`w` × `h`). */
-        fun dropImpact(aum: AumTuning, w: Double, h: Double, baseY: Double): Offset {
-            val placed = placement(aum, w, h, baseY)
-            return Offset((placed.x + aum.dropImpact[0] * placed.scale).toFloat(),
-                (placed.y + aum.dropImpact[1] * placed.scale).toFloat())
-        }
-
-        /**
-         * Where `square` (image px) lies on a `w` × `h` px screen, with the linga's foot at `baseY`: its centre and side,
-         * px. The painting never zooms and the stone never moves, so this is where the start screen draws it.
-         */
-        fun onScreen(aum: AumTuning, square: AumTuning.Square, w: Double, h: Double, baseY: Double): Pair<Offset, Double> {
-            val placed = placement(aum, w, h, baseY)
-            val center = Offset((placed.x + square.center[0] * placed.scale).toFloat(),
-                (placed.y + square.center[1] * placed.scale).toFloat())
-            return center to square.side * placed.scale
-        }
-
-        /** The image y on screen at `y` (a fraction of the screen's height), with the linga's foot at `baseY`. */
-        fun imageY(aum: AumTuning, atScreenFraction: Double, baseY: Double): Double =
-            aum.base[1] + (atScreenFraction - baseY) * aum.canvas[1] / aum.fill
 
         /**
          * What the renderer is made from, prepared off the GL thread (`prepare`): aum.json's numbers, the painting's
