@@ -51,8 +51,11 @@ internal object Notifications {
         )
     }
 
-    /** The notifications' small icon: the app's own, Android's alone (its themed layer too). */
-    const val SMALL_ICON = R.drawable.ic_notification
+    /**
+     * The notifications' small icon: the app's own, Android's alone (its themed layer too). Not a `const`: resource IDs
+     * aren't compile-time constants, and a `const` here compiled to a field its callers read through a missing getter.
+     */
+    val SMALL_ICON = R.drawable.ic_notification
 
     /** A notification in `channel` with the app's small icon, for the caller to fill in. */
     fun builder(context: Context, channel: Channel): NotificationCompat.Builder =
