@@ -217,7 +217,7 @@ internal fun SetupScreen(
 
     /** A tap on the chosen count opens the count panel, unless Settings is open or the chant is changing. */
     fun openCountPanel() {
-        if (countPanel == CountPanel.Closed && settings != SettingsOverlay.SHOWN && !change.isActive) {
+        if (countPanel == CountPanel.Closed && settings != SettingsOverlay.SHOWN && !change.isBusy) {
             countPanel = CountPanel.Open
         }
     }
@@ -399,7 +399,7 @@ internal fun SetupScreen(
                         .introLine(intro, IntroLine.FOOTER)
                         .focusRequester(footerFocus)
                         .focusable(),
-                    enabled = linesAway || !change.isActive,
+                    enabled = linesAway || !change.isBusy,
                     toggle = ::footerLink,
                 )
             }

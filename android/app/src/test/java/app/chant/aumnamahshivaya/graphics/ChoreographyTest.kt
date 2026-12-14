@@ -100,6 +100,25 @@ class ChoreographyTest {
         assertEquals("stillness", 30, KindleLight(timings, timeline, t = 6.0, level = 0.0, quiet = 1.0).framesPerSecond)
     }
 
+    /**
+     * A quiet screen's drop plays out from its landing until the light it brought has left the stone (what a tap on
+     * Aum's name waits for, ChantSwitch).
+     */
+    @Test
+    fun restingDropPlaysOutUntilTheStoneHasFolded() {
+        val landed = KindleLight.RESTING_RISE + timings.restingDropTime
+        val done = landed + KindleLight.RESTING_FOLDED
+        assertNull("before the first drop", KindleLight.restingDropPlayingOut(timings, since = 2.0))
+        assertNull("falling", KindleLight.restingDropPlayingOut(timings, since = landed - 0.01))
+        assertEquals("landed", done, KindleLight.restingDropPlayingOut(timings, since = landed)!!, 1e-9)
+        assertEquals(done, KindleLight.restingDropPlayingOut(timings, since = done - 0.01)!!, 1e-9)
+        assertTrue(KindleLight.resting(timings, since = done - 0.5).presence > 0)
+        assertNull("played out", KindleLight.restingDropPlayingOut(timings, since = done))
+        KindleLight.resting(timings, since = done).let {
+            assertEquals("the stone back to the rim alone", 0.0, it.presence + it.entering + it.fed + it.charge, 0.0)
+        }
+    }
+
     /** Which frames are drawn at all (SkyView's FrameSkip): only those whose key differs, every one while it's null. */
     @Test
     fun frameKey() {

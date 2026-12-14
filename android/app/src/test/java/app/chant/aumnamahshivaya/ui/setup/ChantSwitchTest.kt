@@ -106,6 +106,81 @@ class ChantSwitchTest {
     }
 
     @Test
+    fun aTapWhileAumsDropPlaysOutLetsItFinishFirst() {
+        val controls = FakeControls(Chant.AUM_NAMAH_SHIVAYA)
+        val change = change(controls)
+        // the screen's first drop sets off 3.5 s in and lands 0.34 s later; its light folds back to the rim 4.6 s after
+        val landed = change.restingSince + KindleLight.RESTING_RISE + timings.restingDropTime
+        val playedOut = landed + KindleLight.RESTING_FOLDED
+
+        time.advanceBy(landed + 1.0 - time.now)
+        change.tap()
+        assertEquals("the tap waits", time.now, change.queuedAt!!, 0.0)
+        assertNull("nothing is cut off: no change has begun", change.handoff)
+        assertNull("so the drop playing out is still the screen's own", change.tappedDrop)
+        assertFalse(change.isActive)
+        assertTrue(change.isBusy)
+        assertTrue("Begin waits with it", change.beginBlocked)
+
+        time.advanceBy(1.0)
+        change.tap()
+        assertEquals("another tap while it waits does nothing", landed + 1.0, change.queuedAt!!, 0.0)
+
+        time.advanceBy(playedOut - 0.01 - time.now)
+        assertNull("still playing out", change.handoff)
+        assertEquals(emptyList<Chant>(), controls.selected)
+
+        time.advanceBy(0.02)
+        assertNull(change.queuedAt)
+        val cue = change.handoff!!
+        assertEquals("then the change begins, as from a tap on the rim", Handoff.Phase.Dropping, cue.phase)
+        assertEquals("its drop released after the thread's lead-in", playedOut + 0.13, cue.dropAt!!, 0.002)
+        assertTrue(change.isActive)
+
+        time.advanceBy(cue.titleAt + 0.01 - time.now)
+        assertEquals(Handoff.Phase.Revealing, change.handoff!!.phase)
+        assertEquals(listOf(Chant.SHIVA_SHIVA), controls.selected)
+        time.advanceBy(cue.revealAt + ChantSwitch.glowDuration + 0.01 - time.now)
+        assertNull(change.handoff)
+        assertFalse(change.isBusy)
+    }
+
+    @Test
+    fun aTapWhileAumsDropFallsStillRidesIt() {
+        val change = change(FakeControls(Chant.AUM_NAMAH_SHIVAYA))
+        val setOff = change.restingSince + KindleLight.RESTING_RISE
+        time.advanceBy(setOff + 0.1 - time.now)
+        change.tap()
+        assertNull(change.queuedAt)
+        assertEquals("the falling drop carries the change", setOff, change.handoff!!.dropAt!!, 1e-9)
+    }
+
+    @Test
+    fun aTapOnceAumsDropHasPlayedOutBeginsAtOnce() {
+        val change = change(FakeControls(Chant.AUM_NAMAH_SHIVAYA))
+        val playedOut =
+            change.restingSince + KindleLight.RESTING_RISE + timings.restingDropTime + KindleLight.RESTING_FOLDED
+        time.advanceBy(playedOut + 0.05 - time.now)
+        change.tap()
+        assertNull(change.queuedAt)
+        assertEquals(time.now + 0.13, change.handoff!!.dropAt!!, 1e-9)
+    }
+
+    @Test
+    fun aWaitingTapLapsesWhenTheSessionLeavesTheStartScreen() {
+        val controls = FakeControls(Chant.AUM_NAMAH_SHIVAYA)
+        val change = change(controls)
+        time.advanceBy(change.restingSince + KindleLight.RESTING_RISE + 1.0 - time.now)
+        change.tap()
+        assertTrue(change.queuedAt != null)
+        controls.phase.value = ChantSession.Phase.Closing(ChantSession.Result(Chant.AUM_NAMAH_SHIVAYA, 108, 600.0, 0L))
+        time.advanceBy(10.0)
+        assertNull(change.queuedAt)
+        assertNull(change.handoff)
+        assertEquals(emptyList<Chant>(), controls.selected)
+    }
+
+    @Test
     fun fromShivaWithoutTheSnowTheRimIsRevealedAtOnce() {
         val controls = FakeControls(Chant.SHIVA_SHIVA)
         val change = change(controls)

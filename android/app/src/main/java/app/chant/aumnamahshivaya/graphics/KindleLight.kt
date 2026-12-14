@@ -275,6 +275,18 @@ internal data class KindleLight(
         }
 
         /**
+         * When the quiet screens' last drop will have played out, while it is playing out at `since`: landed, the light
+         * it brought still in the stone, not yet folded back down to the rim (RESTING_FOLDED after it landed); null
+         * otherwise.
+         */
+        fun restingDropPlayingOut(timings: AumTuning.Timings, since: Double): Double? {
+            val last = restingDrops(since).last ?: return null
+            val landed = last + timings.restingDropTime
+            val done = landed + RESTING_FOLDED
+            return if (since >= landed && since < done) done else null
+        }
+
+        /**
          * The quiet screens' drops, at uneven intervals (never a beat): when the latest set off (null before the first)
          * and which it was, and when the next will. With `only`, that drop alone (the one carrying a change of chant).
          */
@@ -304,6 +316,9 @@ internal data class KindleLight(
         /** How long the quiet screens' rim takes to come out of darkness (s): fully risen as the first drop sets off. */
         const val RESTING_RISE = 3.5
 
+        /** How long after a quiet screen's drop lands the stone has folded back down to the rim alone (s). */
+        const val RESTING_FOLDED = 4.6
+
         /**
          * The quiet screens (the start and the end): in the darkness only the linga's golden rim (the user's "Golden
          * Rim in Darkness", fitted onto the session's stone: tools/rest.py), coming out of darkness as the screen
@@ -331,7 +346,7 @@ internal data class KindleLight(
             if (setOff != null && last != null) {
                 val a = last + dropTime                                          // where it lands: its "Aum"
                 val c = ChantTimeline.Cycle(aum = a, namah = a + 2.2, shivaya = a + 3.7, voiceEnd = a + 9.5)
-                val fade = faded(since, folded = a + 4.6)                       // back down to the rim
+                val fade = faded(since, folded = a + RESTING_FOLDED)            // back down to the rim
                 drop = drop(setOff = last, index = setOff.index, t = since, dropTime = dropTime)
                 presence = lit(c, since) * fade
                 entering = entered(c, since) * fade

@@ -111,19 +111,31 @@ internal class ChantSwitch(
     var gustsFrom by mutableDoubleStateOf(restingSince)
         private set
 
+    /**
+     * When Aum's name was tapped while its last drop was still playing out: the change waits for that drop to finish
+     * (`tap`), and begins then. Null with no tap waiting.
+     */
+    var queuedAt by mutableStateOf<Double?>(null)
+        private set
+
     private var running: Job? = null
+    private var queued: Job? = null
 
     private val isAum: Boolean get() = chant == Chant.AUM_NAMAH_SHIVAYA
 
     /** A change under way, until its picture has settled. */
     val isActive: Boolean get() = handoff?.isActive == true
 
+    /** A change under way, or one waiting for Aum's drop to play out: the start screen's other controls wait for it. */
+    val isBusy: Boolean get() = isActive || queuedAt != null
+
     /** The chant whose title is dissolving as the new one gathers. */
     val leaving: Chant? get() = handoff?.takeIf { it.phase == Handoff.Phase.Revealing }?.from
 
     /** Aum's tapped drop, while it is on its way. */
     val hasSwitchDrop: Boolean get() = isActive && handoff?.dropAt != null
-    val beginBlocked: Boolean get() = hasSwitchDrop || handoff?.phase == Handoff.Phase.Gathering
+    val beginBlocked: Boolean
+        get() = queuedAt != null || hasSwitchDrop || handoff?.phase == Handoff.Phase.Gathering
 
     /** The drop carrying the change, on the resting rim's clock: Aum's picture shows it alone. */
     val tappedDrop: KindleLight.RestingDrop? get() = (handoff?.departure as? Handoff.Departure.Drop)?.drop
@@ -177,6 +189,8 @@ internal class ChantSwitch(
     /** The start screen has gone: the change ends, and the snow's player is let go (iOS: reset, its player freed with it). */
     fun disappeared() {
         running?.cancel()
+        queued?.cancel()
+        queuedAt = null
         blizzard?.release()
         blizzard = null
     }
@@ -211,10 +225,14 @@ internal class ChantSwitch(
 
     /**
      * A tap on the name: changes to the other chant, unless a change is under way. (Aum's title can take a tap once it
-     * is fully visible, even while the snow is fading.)
+     * is fully visible, even while the snow is fading.) While Aum's last drop is still playing out (landed, its light
+     * not yet folded back down to the rim), the tap waits for it: the drop finishes as it would have, untouched, and
+     * the change then begins as from a tap on the rim alone (`queuedAt`). Further taps while it waits do nothing.
      */
     fun tap() {
-        if (controls.phase.value !is ChantSession.Phase.Setup) return
+        // TODO: [parity] iOS's ChantSwitch.tap still cuts a drop that is playing out short for a new one: give it
+        //  this wait.
+        if (controls.phase.value !is ChantSession.Phase.Setup || queuedAt != null) return
         val at = clock()
         val current = handoff
         if (current != null && current.isActive) {
@@ -222,7 +240,41 @@ internal class ChantSwitch(
             if (current.from != Chant.SHIVA_SHIVA || blizzard == null ||
                 blizzard.elapsed < current.effect.titleDelay + titleGatheredAt * current.effect.titlePace
             ) return
+        } else if (isAum && dropPlayingOut(at) != null) {
+            queue(at)
+            return
         }
+        begin(at)
+    }
+
+    /**
+     * When Aum's last drop will have played out (the start screen's clock), while it is playing out at `at`; null
+     * otherwise, and while another is on its way (that one carries the change, `departure`).
+     */
+    private fun dropPlayingOut(at: Double): Double? {
+        val since = at - restingSince
+        if (KindleLight.restingDropOnItsWay(timings, since) != null) return null
+        return KindleLight.restingDropPlayingOut(timings, since)?.let { restingSince + it }
+    }
+
+    /** Holds a tap on Aum's name, made at `at`, until its last drop has played out; then the change begins. */
+    private fun queue(at: Double) {
+        queuedAt = at
+        queued = scope.launch {
+            try {
+                while (true) {
+                    val done = dropPlayingOut(clock()) ?: break
+                    delay(maxOf(done - clock(), 0.001).seconds)
+                }
+            } finally {
+                queuedAt = null
+            }
+            if (controls.phase.value is ChantSession.Phase.Setup) begin(clock())
+        }
+    }
+
+    /** Sets the change to the other chant off, for a tap at `at`. */
+    private fun begin(at: Double) {
         val phase = if (isAum) Handoff.Phase.Dropping else Handoff.Phase.Gathering
         val departure = if (isAum) {
             blizzard?.reset()
