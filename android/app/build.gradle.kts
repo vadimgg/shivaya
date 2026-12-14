@@ -1,7 +1,7 @@
 plugins {
-    id("com.android.application") version "9.4.0"
+    alias(libs.plugins.android.application)
     // The Compose compiler, at the Kotlin version AGP 9.4 builds with
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -63,27 +63,40 @@ android {
     }
 }
 
-abstract class StageChantAssets : DefaultTask() {
+/** Copies files into a generated directory (optionally under a subdirectory, optionally with lower-case snake names),
+ *  removing whatever else is there. */
+abstract class StageFiles : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val recordings: ConfigurableFileCollection
+    abstract val sources: ConfigurableFileCollection
 
     @get:OutputDirectory
     abstract val destination: DirectoryProperty
+
+    /** The folder inside [destination] the files go to; none puts them directly in it. */
+    @get:Input
+    @get:Optional
+    abstract val subdirectory: Property<String>
+
+    /** Android's resource names: lower case, with "_" for "-" ("Cinzel-Regular.ttf" is R.font.cinzel_regular). */
+    @get:Input
+    abstract val resourceNames: Property<Boolean>
 
     @get:javax.inject.Inject
     abstract val files: FileSystemOperations
 
     @TaskAction
     fun stage() {
+        val lowerSnake = resourceNames.get()
         files.sync {
-            from(recordings)
-            into(destination)
+            from(sources)
+            into(subdirectory.map { destination.dir(it).get() }.orElse(destination.get()))
+            if (lowerSnake) rename { it.lowercase().replace('-', '_') }
         }
     }
 }
 
-val playbackAssets = tasks.register<StageChantAssets>("stageChantAssets") {
+val playbackAssets = tasks.register<StageFiles>("stageChantAssets") {
     val names = listOf(
         "chant-loop.flac", "chant-loop.json", "chant-loop-level.json", "shiva-loop.flac", "shiva-loop.json",
         "kailash.json", "aum.json",
@@ -97,37 +110,18 @@ val playbackAssets = tasks.register<StageChantAssets>("stageChantAssets") {
         // the chant change's snow, its alpha beside its colour (BlizzardPlayback; tools/blizzard_android.py)
         "kailash-blizzard.mp4", "kailash-blizzard-baked.mp4",
     )
-    recordings.from(names.map { rootProject.layout.projectDirectory.file("../shared/chant-assets/$it") })
+    sources.from(names.map { rootProject.layout.projectDirectory.file("../shared/chant-assets/$it") })
     // the fonts' licences travel with them, as iOS bundles them
-    recordings.from(rootProject.layout.projectDirectory.dir("../shared/fonts").asFileTree.matching { include("OFL-*.txt") })
+    sources.from(rootProject.layout.projectDirectory.dir("../shared/fonts").asFileTree.matching { include("OFL-*.txt") })
+    resourceNames.set(false)
     destination.set(layout.buildDirectory.dir("generated/chantAssets"))
 }
 
-/** Both apps' typefaces from shared/fonts, as font resources: Android's names are lower case ("Cinzel-Regular.ttf" is
- *  R.font.cinzel_regular). */
-abstract class StageFonts : DefaultTask() {
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val fonts: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val destination: DirectoryProperty
-
-    @get:javax.inject.Inject
-    abstract val files: FileSystemOperations
-
-    @TaskAction
-    fun stage() {
-        files.sync {
-            from(fonts)
-            into(destination.dir("font"))
-            rename { it.lowercase().replace('-', '_') }
-        }
-    }
-}
-
-val fontResources = tasks.register<StageFonts>("stageFonts") {
-    fonts.from(rootProject.layout.projectDirectory.dir("../shared/fonts").asFileTree.matching { include("*.ttf") })
+/** Both apps' typefaces from shared/fonts, as font resources */
+val fontResources = tasks.register<StageFiles>("stageFonts") {
+    sources.from(rootProject.layout.projectDirectory.dir("../shared/fonts").asFileTree.matching { include("*.ttf") })
+    subdirectory.set("font")
+    resourceNames.set(true)
     destination.set(layout.buildDirectory.dir("generated/chantFonts"))
 }
 
@@ -158,29 +152,28 @@ val generateShaderConstants = tasks.register<Exec>("generateShaderConstants") {
 tasks.named("preBuild") { dependsOn(generateTokens, generateShaderConstants) }
 
 androidComponents.onVariants { variant ->
-    variant.sources.assets?.addGeneratedSourceDirectory(playbackAssets, StageChantAssets::destination)
-    variant.sources.res?.addGeneratedSourceDirectory(fontResources, StageFonts::destination)
+    variant.sources.assets?.addGeneratedSourceDirectory(playbackAssets, StageFiles::destination)
+    variant.sources.res?.addGeneratedSourceDirectory(fontResources, StageFiles::destination)
 }
 
 dependencies {
-    val media3 = "1.11.1"
-    implementation("androidx.media3:media3-exoplayer:$media3")
-    implementation("androidx.media3:media3-session:$media3")
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
 
     // The screens, in Compose (as iOS's in SwiftUI)
     // This BOM supports the SDK platform declared in compileSdk.
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.core:core-splashscreen:1.2.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.ui)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     // The session as state (StateFlow), read by the screens
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation(libs.kotlinx.coroutines.android)
 
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     // virtual time for what waits (SessionControlsStateTest), at the coroutines' own version
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation(libs.kotlinx.coroutines.test)
     // android.jar's org.json is only a stub in JVM tests; the parsers need the real one
-    testImplementation("org.json:json:20260814")
+    testImplementation(libs.json)
 }
