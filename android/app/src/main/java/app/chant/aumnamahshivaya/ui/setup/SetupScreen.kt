@@ -499,7 +499,7 @@ private fun TitleAndPlan(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     ChantCountChoices(
-                        setup.plan, controls, lights, wave, countPanel, openCountPanel, onChosenBounds,
+                        setup.plan, setup.readiness, controls, lights, wave, countPanel, openCountPanel, onChosenBounds,
                     )
                     Failure(setup.readiness)
                 }
@@ -537,11 +537,13 @@ private fun waveOrigin(aum: AumTuning, screen: Size): Offset {
 
 /**
  * Keep both chant layouts ready so revealing a chant only fades its controls in. Only the current chant can edit
- * the plan or position the count panel.
+ * the plan or position the count panel. Each one's estimate is worked out as `readiness` changes, so it shows once the
+ * timings have loaded.
  */
 @Composable
 private fun ChantCountChoices(
     plan: SessionPlan,
+    readiness: Readiness,
     controls: ChantControls,
     lights: FrameLight,
     wave: ChantChange,
@@ -558,6 +560,8 @@ private fun ChantCountChoices(
         for (chant in Chant.entries) key(chant) {
             val selected = chant == plan.chant
             val shown = remember(plan, chant) { plan.copy(chant = chant) }
+            // what it comes to, from its chant's timings once they have loaded
+            val estimate = remember(shown, readiness) { estimate(shown, controls) }
             fun opacity() = if (chant == Chant.SHIVA_SHIVA) shivaOpacity.value else 1f - shivaOpacity.value
             var bounds by remember { mutableStateOf(Rect.Zero) }
             LaunchedEffect(selected, bounds) {
@@ -571,7 +575,7 @@ private fun ChantCountChoices(
             ) {
                 CompositionLocalProvider(LocalInk provides InkPalette.of(chant)) {
                     CountChoice(
-                        shown, controls,
+                        shown, controls, estimate,
                         number = { if (opacity() > 0f) lights.number.value else unlit },
                         words = { if (opacity() > 0f) lights.words.value else unlit },
                         focus = if (countPanel == CountPanel.Closed) ValueWheel.Focus.WHEEL else ValueWheel.Focus.PANEL,

@@ -182,7 +182,11 @@ internal fun SettingsScreen(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(scroll, enabled = taps == Taps.TAKEN),
+                // hidden, no scroll at all: a disabled one still takes the touches over the start screen beneath
+                .then(
+                    if (overlay == SettingsOverlay.HIDDEN) Modifier
+                    else Modifier.verticalScroll(scroll, enabled = taps == Taps.TAKEN),
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // padded, then capped, as iOS's `.frame(maxWidth: 420).padding(.horizontal, 30)`

@@ -57,15 +57,16 @@ import kotlin.math.pow
 // takes the start screen's tones from LocalInk as they ease from one chant's to the other's.
 
 /**
- * The chosen count (rounds, minutes, or continuous playback), what it comes to, and the measures to switch between. A
- * tap on the chosen count opens the count panel (`openCounts`), which then shows it (`focus`); the wheel reports where
- * it stands (`onChosenBounds`). The light over the count (`number`) and the words beneath (`words`) is read as it is
- * drawn, so light passing composes them only as it comes and goes.
+ * The chosen count (rounds, minutes, or continuous playback), what it comes to (`estimate`), and the measures to
+ * switch between. A tap on the chosen count opens the count panel (`openCounts`), which then shows it (`focus`); the
+ * wheel reports where it stands (`onChosenBounds`). The light over the count (`number`) and the words beneath
+ * (`words`) is read as it is drawn, so light passing composes them only as it comes and goes.
  */
 @Composable
 internal fun CountChoice(
     plan: SessionPlan,
     controls: ChantControls,
+    estimate: String,
     number: () -> Lit = { Lit() },
     words: () -> Lit = { Lit() },
     focus: ValueWheel.Focus = ValueWheel.Focus.WHEEL,
@@ -97,7 +98,7 @@ internal fun CountChoice(
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Estimate(estimate(plan, controls), words)
+            Estimate(estimate, words)
             Measures(plan, controls, words, unit, enabled)
         }
     }
