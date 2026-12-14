@@ -6,11 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
@@ -41,14 +41,20 @@ internal fun CountNumeral(text: String, modifier: Modifier = Modifier, lit: () -
     val ink = LocalInk.current
     val style = Ink.style(Tokens.Typography.countNumeral).copy(textAlign = TextAlign.Center)
     val glowing by remember(lit) { derivedStateOf { lit().glow > 0 } }
-    Box(modifier) {
-        // A reel shows several numerals at once. A text shadow keeps each glyph to one draw.
-        GlowingText(
-            text, style.copy(brush = ink.lightToAccent),
-            glow = { ink.accent(Tokens.Emphasis.glow + 0.3 * lit().glow) }, radius = { 18 + 10 * lit().glow },
-            strength = { near().toFloat() },
-            drawing = Glow.STAND_IN,
-        )
+    // its band only while light passes, and only near the middle
+    LitText(
+        text, Tokens.Typography.countNumeral, { lit().pass.takeIf { it >= 0 && near() > 0.5 } ?: -1.0 }, modifier,
+        contentAlignment = Alignment.TopStart,
+        glow = {
+            // A reel shows several numerals at once. A text shadow keeps each glyph to one draw.
+            GlowingText(
+                text, style.copy(brush = ink.lightToAccent),
+                glow = { ink.accent(Tokens.Emphasis.glow + 0.3 * lit().glow) }, radius = { 18 + 10 * lit().glow },
+                strength = { near().toFloat() },
+                drawing = Glow.STAND_IN,
+            )
+        },
+    ) {
         // brightening toward white
         if (glowing) {
             BasicText(
@@ -56,8 +62,6 @@ internal fun CountNumeral(text: String, modifier: Modifier = Modifier, lit: () -
                 color = { ink.glint.copy(alpha = (0.25 * lit().glow).toFloat()) },
             )
         }
-        // its band only while light passes, and only near the middle
-        LightBand(text, Tokens.Typography.countNumeral, { lit().pass.takeIf { it >= 0 && near() > 0.5 } ?: -1.0 })
     }
 }
 
@@ -103,19 +107,13 @@ internal fun GlowingText(
             }
             // the text drawn again with its shadow, as BasicText would draw it with the shadow in its style
             Glow.STAND_IN -> {
-                val laidOut = remember { LaidOutText() }
-                BasicText(
-                    text,
-                    Modifier.drawWithContent {
-                        val layout = laidOut.layout ?: return@drawWithContent
-                        val color = glow()
-                        val shadow = Shadow(
-                            color.copy(alpha = color.alpha * strength()), Offset.Zero, (radius() / SHADOW_SIGMA).dp.toPx(),
-                        )
-                        drawText(layout, shadow = shadow)
-                    },
-                    style, onTextLayout = { laidOut.layout = it },
-                )
+                DrawnText(text, style) { layout ->
+                    val color = glow()
+                    val shadow = Shadow(
+                        color.copy(alpha = color.alpha * strength()), Offset.Zero, (radius() / SHADOW_SIGMA).dp.toPx(),
+                    )
+                    drawText(layout, shadow = shadow)
+                }
             }
         }
     }

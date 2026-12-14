@@ -126,7 +126,7 @@ internal fun Titled(title: String, caption: String?, modifier: Modifier = Modifi
 @Composable
 internal fun Caption(text: String) {
     InkText(
-        text, Tokens.Typography.caption, LocalInk.current.light.copy(alpha = Tokens.Emphasis.Text.quiet.toFloat()),
+        text, Tokens.Typography.caption, LocalInk.current.light(Tokens.Emphasis.Text.quiet),
         align = TextAlign.Start,
     )
 }

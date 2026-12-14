@@ -13,6 +13,9 @@ import app.chant.aumnamahshivaya.chant.Chant
 internal data class InkPalette(val accent: Color, val light: Color, val glint: Color, val ring: Color) {
     fun accent(opacity: Double): Color = accent.copy(alpha = opacity.toFloat())
 
+    /** `light` at `opacity`, as `accent(opacity)` is the accent. */
+    fun light(opacity: Double): Color = light.copy(alpha = opacity.toFloat())
+
     /** Light turning to the accent, top to bottom: the large numbers. Made once per palette. */
     val lightToAccent: Brush = Brush.verticalGradient(listOf(light, accent))
 

@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -60,7 +59,7 @@ import app.chant.aumnamahshivaya.ui.components.Feedback
 import app.chant.aumnamahshivaya.ui.components.MIN_TAP
 import app.chant.aumnamahshivaya.ui.components.ScreenTitle
 import app.chant.aumnamahshivaya.ui.components.SensoryFeedback
-import kotlinx.coroutines.delay
+import app.chant.aumnamahshivaya.ui.components.rememberFocusAfter
 
 internal typealias Style = Tokens.Typography.Settings
 internal typealias Emphasis = Tokens.Emphasis.Settings
@@ -108,12 +107,9 @@ internal fun SettingsScreen(
     LaunchedEffect(overlay) { way = overlay.way }
     // as it appears, TalkBack's focus moves to its name (iOS: titleFocused), once the name has gathered in its place;
     // asked at once, TalkBack would keep it on the footer's link as the layer comes in
-    val titleFocus = remember { FocusRequester() }
-    LaunchedEffect(overlay) {
-        if (overlay != SettingsOverlay.SHOWN) return@LaunchedEffect
-        delay((Tokens.Motion.Settings.nameComingDelay * 1_000).toLong())
-        titleFocus.requestFocus()
-    }
+    val titleFocus = rememberFocusAfter(
+        Tokens.Motion.Settings.nameComingDelay, key = overlay, enabled = overlay == SettingsOverlay.SHOWN,
+    )
     val taps = if (overlay == SettingsOverlay.SHOWN) Taps.TAKEN else Taps.PASSED
     val scroll = rememberScrollState()
     LaunchedEffect(overlay) { if (overlay == SettingsOverlay.HIDDEN) scroll.scrollTo(0) }

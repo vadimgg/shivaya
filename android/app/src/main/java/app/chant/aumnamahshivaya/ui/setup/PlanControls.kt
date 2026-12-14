@@ -3,9 +3,6 @@ package app.chant.aumnamahshivaya.ui.setup
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +19,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.chant.aumnamahshivaya.animation.crossfade
 import app.chant.aumnamahshivaya.animation.easeInOut
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences.LengthOptions
@@ -35,8 +33,8 @@ import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.theme.inkTracking
 import app.chant.aumnamahshivaya.ui.components.Glow
 import app.chant.aumnamahshivaya.ui.components.GlowingText
-import app.chant.aumnamahshivaya.ui.components.LightBand
 import app.chant.aumnamahshivaya.ui.components.Lit
+import app.chant.aumnamahshivaya.ui.components.LitText
 import app.chant.aumnamahshivaya.ui.components.NumericText
 import app.chant.aumnamahshivaya.ui.components.WordButton
 import app.chant.aumnamahshivaya.ui.components.WordDot
@@ -73,8 +71,7 @@ internal fun CountChoice(
         AnimatedContent(
             targetState = plan,
             transitionSpec = {
-                fadeIn(easeInOut(Tokens.Motion.Setup.measure)) togetherWith
-                    fadeOut(easeInOut(Tokens.Motion.Setup.measure)) using SizeTransform(clip = false)
+                crossfade(easeInOut(Tokens.Motion.Setup.measure)) using SizeTransform(clip = false)
             },
             contentKey = { it.measure to it.chant },
             label = "wheel",
@@ -101,14 +98,12 @@ internal fun CountChoice(
 @Composable
 private fun Estimate(text: String, lit: () -> Lit) {
     val ink = LocalInk.current
-    Box(contentAlignment = Alignment.Center) {
-        PlanGlow(text, Tokens.Typography.soft, lit, strength = 0.3, radius = 7.0)
+    PlanText(text, Tokens.Typography.soft, lit, strength = 0.3, radius = 7.0) {
         // its figures roll as the wheel turns, on the wheel's spring (iOS: numericText, in the selection's animation)
         NumericText(
-            text, Tokens.Typography.soft, { ink.light.copy(alpha = (Tokens.Emphasis.Text.quiet + 0.2 * lit().glow).toFloat()) },
+            text, Tokens.Typography.soft, { ink.light(Tokens.Emphasis.Text.quiet + 0.2 * lit().glow) },
             NumericText.Pace.Spring(Tokens.Motion.Setup.wheelGlide, Tokens.Motion.Setup.wheelBounce),
         )
-        LightBand(text, Tokens.Typography.soft, { lit().pass })
     }
 }
 
@@ -147,8 +142,7 @@ private fun MeasureButton(
     val emphasis = animateFloatAsState(
         choiceEmphasis(selected).toFloat(), easeInOut(Tokens.Motion.Setup.measure), label = "measure",
     )
-    Box(contentAlignment = Alignment.Center) {
-        PlanGlow(measure.word.uppercase(), Tokens.Typography.words, lit, 0.25, 6.0, measurePadding)
+    PlanText(measure.word.uppercase(), Tokens.Typography.words, lit, 0.25, 6.0, textModifier = measurePadding) {
         WordButton(
             measure.word.uppercase(), onClick = { controls.selectMeasure(measure) }, Modifier.semantics { this.selected = selected },
             emphasis = { emphasis.value + 0.15 * lit().glow },
@@ -156,20 +150,36 @@ private fun MeasureButton(
             vertical = Tokens.Layout.Setup.measureVertical,
             horizontal = Tokens.Layout.Setup.measureHorizontal,
         )
-        LightBand(measure.word.uppercase(), Tokens.Typography.words, { lit().pass }, measurePadding)
     }
 }
 
 /** A measure's word as it stands when it is the only one: not a button. */
 @Composable
 private fun MeasureWord(title: String, emphasis: Double, lit: () -> Lit, modifier: Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        PlanGlow(title, Tokens.Typography.words, lit, 0.25, 6.0, measurePadding)
+    PlanText(title, Tokens.Typography.words, lit, 0.25, 6.0, modifier, textModifier = measurePadding) {
         val ink = LocalInk.current
         InkText(title, Tokens.Typography.words, { ink.accent(emphasis + 0.15 * lit().glow) }, measurePadding)
-        LightBand(title, Tokens.Typography.words, { lit().pass }, measurePadding)
     }
 }
+
+/**
+ * `text` in the light passing over the controls (`lit`): its glow beneath (`strength` and `radius`), `content` as the
+ * lettering, the band of light over it; `textModifier` pads the glow and the band as the lettering is.
+ */
+@Composable
+private inline fun PlanText(
+    text: String,
+    style: TextStyle,
+    noinline lit: () -> Lit,
+    strength: Double,
+    radius: Double,
+    modifier: Modifier = Modifier,
+    textModifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) = LitText(
+    text, style, { lit().pass }, modifier, bandModifier = textModifier,
+    glow = { PlanGlow(text, style, lit, strength, radius, textModifier) }, content = content,
+)
 
 /** A soft shadow laid out with the word, so the wave changes its brightness in the draw phase. */
 @Composable

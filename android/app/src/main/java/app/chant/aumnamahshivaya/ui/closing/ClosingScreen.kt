@@ -49,6 +49,7 @@ import app.chant.aumnamahshivaya.theme.clock
 import app.chant.aumnamahshivaya.theme.formatMinutes
 import app.chant.aumnamahshivaya.theme.spokenDuration
 import app.chant.aumnamahshivaya.ui.components.CapsuleButton
+import app.chant.aumnamahshivaya.ui.components.CapsuleButtonLook
 import app.chant.aumnamahshivaya.ui.components.GlowingText
 import kotlinx.coroutines.delay
 
@@ -95,7 +96,7 @@ internal fun ClosingScreen(result: ChantSession.Result, controls: ChantControls)
             )
             InkText(
                 "${Chant.roundUnit(result.count)} · ${formatMinutes(result.seconds)}", Tokens.Typography.soft,
-                ink.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()), Modifier.padding(top = Metrics.summaryTop.dp),
+                ink.light(Tokens.Emphasis.Text.soft), Modifier.padding(top = Metrics.summaryTop.dp),
             )
             InkText(
                 "SHANTI  ·  SHANTI  ·  SHANTI", Tokens.Typography.wide, ink.accent(Emphasis.shanti),
@@ -109,18 +110,15 @@ internal fun ClosingScreen(result: ChantSession.Result, controls: ChantControls)
             if (controls.afterChant == AfterChant.MEDITATION_TIMER) {
                 MeditationTimer(result, Modifier.padding(bottom = Metrics.timerBottom.dp))
             }
-            CapsuleButton(
-                "RETURN",
-                onClick = controls::returnHome,
-                style = Tokens.Typography.button,
-                vertical = Metrics.returnVertical,
-                horizontal = Metrics.returnHorizontal,
-                emphasis = Tokens.Emphasis.Accent.secondary,
-                lineWidth = 0.7,
-            )
+            CapsuleButton("RETURN", ReturnLook, controls::returnHome)
         }
     }
 }
+
+/** RETURN's look (iOS: CapsuleButtonStyle). */
+private val ReturnLook = CapsuleButtonLook(
+    Tokens.Typography.button, Metrics.returnVertical, Metrics.returnHorizontal, Tokens.Emphasis.Accent.secondary, lineWidth = 0.7,
+)
 
 /**
  * The time since the chant finished, counting up each second: one quiet line, beneath the count rather than competing
@@ -154,11 +152,11 @@ private fun MeditationTimer(result: ChantSession.Result, modifier: Modifier = Mo
             clock(seconds, Hours.ALWAYS),
             Modifier.alignByBaseline(),
             Ink.style(Tokens.Typography.smallNumber).copy(
-                color = ink.light.copy(alpha = Tokens.Emphasis.Text.bright.toFloat()), fontFeatureSettings = "tnum",
+                color = ink.light(Tokens.Emphasis.Text.bright), fontFeatureSettings = "tnum",
             ),
         )
         InkText(
-            "in meditation", Tokens.Typography.soft, ink.light.copy(alpha = Tokens.Emphasis.Text.quiet.toFloat()),
+            "in meditation", Tokens.Typography.soft, ink.light(Tokens.Emphasis.Text.quiet),
             Modifier.alignByBaseline(),
         )
     }

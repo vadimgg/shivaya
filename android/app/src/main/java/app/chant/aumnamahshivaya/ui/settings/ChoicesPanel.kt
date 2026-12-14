@@ -93,7 +93,7 @@ internal fun <T> ChoicesPanel(
                         InkText(
                             name(choice), Tokens.Typography.soft,
                             if (chosen) ink.accent(Tokens.Emphasis.Accent.strong)
-                            else ink.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()),
+                            else ink.light(Tokens.Emphasis.Text.soft),
                             align = TextAlign.Start,
                         )
                     }

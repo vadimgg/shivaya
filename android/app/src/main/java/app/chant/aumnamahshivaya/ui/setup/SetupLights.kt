@@ -1,6 +1,5 @@
 package app.chant.aumnamahshivaya.ui.setup
 
-import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,14 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,6 +34,8 @@ import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.theme.inkTracking
 import app.chant.aumnamahshivaya.theme.wholeFade
+import app.chant.aumnamahshivaya.ui.components.DrawnText
+import app.chant.aumnamahshivaya.ui.components.Halo
 import app.chant.aumnamahshivaya.ui.components.LaidOutText
 import kotlin.math.PI
 import kotlin.math.sin
@@ -48,12 +45,6 @@ private typealias Emphasis = Tokens.Emphasis.Setup
 
 // The start screen's light: the mantra's name gathering light before each drop, the thread of light the drop is drawn
 // down out of the letters, and the light of its landing passing through the controls.
-
-/**
- * Whether the halos are drawn: Modifier.blur needs Android 12 (RenderEffect), and is ignored before it, where a halo
- * would show as a sharp copy of its light.
- */
-internal val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /**
  * The mantra's name (iOS: MantraTitle): carved capitals in its chant's light turning to its accent, the Devanagari
@@ -75,54 +66,44 @@ internal fun MantraTitle(
     val name = Style.mantraName
     val glow = with(density) { 10.dp.toPx() }
     val title = Ink.style(name).copy(textAlign = TextAlign.Center)
-    // the name and the Devanagari as laid out, drawn again with the light of each frame
+    // the name as laid out, drawn again with the light of each frame, and again as the glints
     val nameText = remember { LaidOutText() }
-    val devanagariText = remember { LaidOutText() }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
-            BasicText(
-                chant.latin,
-                Modifier.inkTracking(name).drawWithContent {
-                    val text = nameText.layout ?: return@drawWithContent
-                    val shadow = Shadow(tone.accent(Tokens.Emphasis.glow + 0.25 * sin(PI * gather())), Offset.Zero, glow)
-                    drawText(text, brush = tone.lightToAccent, shadow = shadow)
-                },
-                style = title.copy(brush = tone.lightToAccent),
-                onTextLayout = { nameText.layout = it },
-            )
+            DrawnText(chant.latin, title.copy(brush = tone.lightToAccent), Modifier.inkTracking(name), nameText) { text ->
+                val shadow = Shadow(tone.accent(Tokens.Emphasis.glow + 0.25 * sin(PI * gather())), Offset.Zero, glow)
+                drawText(text, brush = tone.lightToAccent, shadow = shadow)
+            }
             // the glints, and their halo, over the name while they run in (nothing drawn outside it)
             fun Modifier.glints() = drawBehind {
                 val g = gather()
                 val text = nameText.layout ?: return@drawBehind
                 if (g > 0) drawText(text, brush = glint(tone, g))
             }
-            if (blurs) {
-                Spacer(Modifier.matchParentSize().blur(5.dp, BlurredEdgeTreatment.Unbounded).glints())
-                Spacer(Modifier.matchParentSize().blur(2.dp, BlurredEdgeTreatment.Unbounded).glints())
+            Halo(5.dp, halo = { Spacer(Modifier.matchParentSize().then(it).glints()) }) {
+                Halo(2.dp, halo = { Spacer(Modifier.matchParentSize().then(it).glints()) }) {
+                    Spacer(Modifier.matchParentSize().glints())
+                }
             }
-            Spacer(Modifier.matchParentSize().glints())
         }
         val devanagari = Style.mantraDevanagari
         val shine = with(density) { 9.dp.toPx() }
-        BasicText(
+        DrawnText(
             chant.devanagari,
-            Modifier
-                .padding(top = Tokens.Layout.Setup.mantraSpacing.dp)
-                .inkTracking(devanagari)
-                // drawn opaque and faded as a whole, so the headline shows no seams where its letters join
-                .wholeFade(devanagari) { (Emphasis.mantraDevanagari + 0.4 * pour()).toFloat() }
-                .drawWithContent {
-                    val text = devanagariText.layout ?: return@drawWithContent
-                    val p = pour()
-                    val shown = Emphasis.mantraDevanagari + 0.4 * p
-                    drawText(text, color = tone.accent, shadow = Shadow(tone.accent(0.6 * p / shown), Offset.Zero, shine))
-                },
             Ink.style(devanagari).copy(
                 textAlign = TextAlign.Center,
                 color = tone.accent(Emphasis.mantraDevanagari),
             ),
-            onTextLayout = { devanagariText.layout = it },
-        )
+            Modifier
+                .padding(top = Tokens.Layout.Setup.mantraSpacing.dp)
+                .inkTracking(devanagari)
+                // drawn opaque and faded as a whole, so the headline shows no seams where its letters join
+                .wholeFade(devanagari) { (Emphasis.mantraDevanagari + 0.4 * pour()).toFloat() },
+        ) { text ->
+            val p = pour()
+            val shown = Emphasis.mantraDevanagari + 0.4 * p
+            drawText(text, color = tone.accent, shadow = Shadow(tone.accent(0.6 * p / shown), Offset.Zero, shine))
+        }
     }
 }
 
@@ -165,7 +146,8 @@ internal fun DripThread(length: Dp, phase: () -> Double?, modifier: Modifier = M
                 Offset((size.width - width) / 2, from), Size(width, to - from), CornerRadius(width / 2),
             )
         }
-        if (blurs) Canvas(Modifier.fillMaxSize().blur(2.5.dp, BlurredEdgeTreatment.Unbounded)) { thread(3.5.dp.toPx()) }
-        Canvas(Modifier.fillMaxSize()) { thread(1.1.dp.toPx()) }
+        Halo(2.5.dp, halo = { Canvas(Modifier.fillMaxSize().then(it)) { thread(3.5.dp.toPx()) } }) {
+            Canvas(Modifier.fillMaxSize()) { thread(1.1.dp.toPx()) }
+        }
     }
 }

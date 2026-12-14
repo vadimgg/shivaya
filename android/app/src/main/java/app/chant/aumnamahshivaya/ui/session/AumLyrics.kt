@@ -63,7 +63,7 @@ internal fun AumLyrics(timeline: ChantTimeline, playback: Playback, sample: () -
                     frame.value
                     val now = current()
                     val progress = ((now.time - lyric.start) / (lyric.end - lyric.start)).coerceIn(0.0, 1.0)
-                    val dimmed = 1 - 0.92 * now.dim
+                    val dimmed = now.opacity
                     alpha = (dimmed * if (now.animated) lyric.opacity(now.time) else 1.0).toFloat()
                     val rise = Tokens.Mantra.riseFrom + (Tokens.Mantra.riseTo - Tokens.Mantra.riseFrom) * progress
                     translationY = if (now.animated) (rise * scale).dp.toPx() else 0f

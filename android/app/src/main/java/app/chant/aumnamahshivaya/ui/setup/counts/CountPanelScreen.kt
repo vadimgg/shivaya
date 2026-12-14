@@ -19,19 +19,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import app.chant.aumnamahshivaya.ui.components.LightBand
 import app.chant.aumnamahshivaya.ui.components.Reel
 import app.chant.aumnamahshivaya.ui.components.ReelSwipe
+import app.chant.aumnamahshivaya.ui.components.fadingMask
 import app.chant.aumnamahshivaya.ui.components.reelDrag
 import kotlinx.coroutines.delay
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,6 +42,7 @@ import app.chant.aumnamahshivaya.ui.components.NumericText
 import app.chant.aumnamahshivaya.ui.components.ScreenTitle
 import app.chant.aumnamahshivaya.ui.components.onTapGesture
 import app.chant.aumnamahshivaya.ui.components.position
+import app.chant.aumnamahshivaya.ui.components.rememberFocusAfter
 import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
 import app.chant.aumnamahshivaya.ui.settings.settingsLine
 import kotlin.math.roundToInt
@@ -162,11 +159,7 @@ internal fun CountPanelScreen(
     val swiping by remember { derivedStateOf { if (swipe.value != null) Swiping.TURNING else Swiping.RESTING } }
     // once it has unfolded, TalkBack's focus moves to the chosen count (iOS: its accessibility focus set on appearing);
     // asked at once, TalkBack would put it back on the window's first line as the panel comes in
-    val chosenFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        delay((Tokens.Motion.CountPanel.unfold * 1_000).toLong())
-        chosenFocus.requestFocus()
-    }
+    val chosenFocus = rememberFocusAfter(Tokens.Motion.CountPanel.unfold, key = Unit)
 
     Box(
         Modifier
@@ -241,7 +234,7 @@ private fun Heading(plan: SessionPlan, controls: ChantControls, draft: CountDraf
     ) {
         ScreenTitle(unit.uppercase(), Modifier.settingsLine(fold.way, order = 0, spread = 0.08f))
         NumericText(
-            estimate, Tokens.Typography.soft, LocalInk.current.light.copy(alpha = Tokens.Emphasis.Text.quiet.toFloat()),
+            estimate, Tokens.Typography.soft, LocalInk.current.light(Tokens.Emphasis.Text.quiet),
             NumericText.Pace.EaseInOut(Tokens.Motion.CountPanel.estimate), Modifier.settingsLine(fold.way, order = 1),
             description = estimate.replace("≈", "about"),
         )
@@ -262,15 +255,9 @@ private fun Shine(text: String, added: Int, center: () -> Offset) {
 }
 
 /** The counts fade out toward the panel's name, and just above its actions. */
-private fun Modifier.fadingEdges(footerTop: Dp): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val foot = (footerTop.toPx() - 2 * Tokens.Layout.CountPanel.actionsAbove.dp.toPx()) / size.height.coerceAtLeast(1f)
-            drawRect(
-                Brush.verticalGradient(
-                    0.12f to Color.Transparent, 0.26f to Color.Black, foot - 0.1f to Color.Black, foot to Color.Transparent,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
-        }
+private fun Modifier.fadingEdges(footerTop: Dp): Modifier = fadingMask {
+    val foot = (footerTop.toPx() - 2 * Tokens.Layout.CountPanel.actionsAbove.dp.toPx()) / size.height.coerceAtLeast(1f)
+    Brush.verticalGradient(
+        0.12f to Color.Transparent, 0.26f to Color.Black, foot - 0.1f to Color.Black, foot to Color.Transparent,
+    )
+}

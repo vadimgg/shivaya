@@ -1,6 +1,7 @@
 package app.chant.aumnamahshivaya.ui.components
 
 import android.os.Build
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -42,6 +44,17 @@ internal fun Modifier.shadowBlur(radius: () -> Double): Modifier =
         renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
         clip = false
     } else this
+
+/**
+ * A halo of light round something drawn sharp (`sharp`): the same drawn again beneath it, blurred by `radius` (as iOS's
+ * shadow spreads), by `halo`, which is given the modifier that blurs it. Android 12 and later; before, the copy isn't
+ * drawn and only the sharp shows. Inline, so both are composed where Halo is called.
+ */
+@Composable
+internal inline fun Halo(radius: Dp, halo: @Composable (blur: Modifier) -> Unit, sharp: @Composable () -> Unit) {
+    if (Glow.drawn == Glow.BLURRED) halo(Modifier.blur(radius, BlurredEdgeTreatment.Unbounded))
+    sharp()
+}
 
 /**
  * A round glow's stand-in before Android 12: a radial gradient of `color` from the middle, reaching `radius` dp past

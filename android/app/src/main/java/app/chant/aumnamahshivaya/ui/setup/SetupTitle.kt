@@ -1,7 +1,6 @@
 package app.chant.aumnamahshivaya.ui.setup
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,11 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -51,6 +46,7 @@ import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.Stage
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.ui.components.Lit
+import app.chant.aumnamahshivaya.ui.components.accessibleButton
 import app.chant.aumnamahshivaya.ui.components.dissolve
 import app.chant.aumnamahshivaya.ui.components.onLettering
 import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
@@ -272,12 +268,7 @@ private fun Title(
 ) {
     Box(
         modifier
-            .clickable(onClick = changeChant)
-            .clearAndSetSemantics {
-                contentDescription = chant.title
-                role = Role.Button
-                onClick("Switch to ${chant.other.title}") { changeChant(); true }
-            }
+            .accessibleButton(chant.title, hint = "Switch to ${chant.other.title}", onClick = changeChant)
             .padding(TITLE_REACH),
         contentAlignment = Alignment.Center,
     ) {
@@ -312,6 +303,6 @@ private fun Failure(readiness: Readiness) {
     } ?: return
     InkText(
         failure.message, Tokens.Typography.caption,
-        LocalInk.current.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()), Modifier.padding(top = 4.dp),
+        LocalInk.current.light(Tokens.Emphasis.Text.soft), Modifier.padding(top = 4.dp),
     )
 }

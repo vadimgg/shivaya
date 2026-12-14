@@ -1,7 +1,6 @@
 package app.chant.aumnamahshivaya.ui.setup
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -12,12 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.chant.aumnamahshivaya.theme.InkText
@@ -26,6 +19,7 @@ import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.ui.components.ChantIcon
 import app.chant.aumnamahshivaya.ui.components.Feedback
 import app.chant.aumnamahshivaya.ui.components.SensoryFeedback
+import app.chant.aumnamahshivaya.ui.components.accessibleButton
 import app.chant.aumnamahshivaya.ui.components.dissolve
 import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
 
@@ -57,12 +51,7 @@ internal fun SettingsLink(shows: LinkShows, modifier: Modifier, enabled: Boolean
     Box(
         modifier
             .heightIn(min = Metrics.footerHeight.dp)
-            .clickable(enabled = enabled, onClick = toggle)
-            .clearAndSetSemantics {
-                contentDescription = label
-                role = Role.Button
-                if (enabled) onClick { toggle(); true } else disabled()
-            }
+            .accessibleButton(label, enabled = enabled, onClick = toggle)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {

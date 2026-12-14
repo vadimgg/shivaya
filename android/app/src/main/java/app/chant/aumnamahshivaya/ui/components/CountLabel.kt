@@ -15,7 +15,7 @@ internal fun CountLabel(count: Int, target: Int?, modifier: Modifier = Modifier,
     val ink = LocalInk.current
     val style = Tokens.Typography.smallNumber
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Tokens.Layout.Session.countSpacing.dp)) {
-        val color = ink.light.copy(alpha = Tokens.Emphasis.Text.bright.toFloat())
+        val color = ink.light(Tokens.Emphasis.Text.bright)
         if (animated) {
             NumericText(
                 "$count", style, color, NumericText.Pace.EaseInOut(Tokens.Motion.Session.count), Modifier.alignByBaseline(),
@@ -25,7 +25,7 @@ internal fun CountLabel(count: Int, target: Int?, modifier: Modifier = Modifier,
         }
         if (target != null) {
             InkText(
-                "/ $target", style, ink.light.copy(alpha = Tokens.Emphasis.Session.countTotal.toFloat()),
+                "/ $target", style, ink.light(Tokens.Emphasis.Session.countTotal),
                 Modifier.alignByBaseline(),
             )
         }

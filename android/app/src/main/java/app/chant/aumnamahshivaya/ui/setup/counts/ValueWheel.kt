@@ -15,12 +15,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
@@ -42,6 +39,7 @@ import app.chant.aumnamahshivaya.ui.components.CountNumeral
 import app.chant.aumnamahshivaya.ui.components.Lit
 import app.chant.aumnamahshivaya.ui.components.Reel
 import app.chant.aumnamahshivaya.ui.components.ReelSwipe
+import app.chant.aumnamahshivaya.ui.components.fadingMask
 import app.chant.aumnamahshivaya.ui.components.onTapGesture
 import app.chant.aumnamahshivaya.ui.components.reelDrag
 import kotlinx.coroutines.launch
@@ -176,12 +174,6 @@ private fun Modifier.outsetVertically(by: Dp): Modifier = layout { measurable, c
 }
 
 /** The values fade out toward either side (iOS: its horizontal mask). */
-private fun Modifier.fadingSideways(): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            drawRect(
-                Brush.horizontalGradient(0f to Color.Transparent, 1 / 3f to Color.Black, 2 / 3f to Color.Black, 1f to Color.Transparent),
-                blendMode = BlendMode.DstIn,
-            )
-        }
+private fun Modifier.fadingSideways(): Modifier = fadingMask {
+    Brush.horizontalGradient(0f to Color.Transparent, 1 / 3f to Color.Black, 2 / 3f to Color.Black, 1f to Color.Transparent)
+}

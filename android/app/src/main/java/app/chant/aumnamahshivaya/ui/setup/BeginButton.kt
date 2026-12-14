@@ -11,11 +11,12 @@ import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.theme.InkText
 import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.Tokens
+import app.chant.aumnamahshivaya.ui.components.CapsuleButton
 import app.chant.aumnamahshivaya.ui.components.CapsuleButtonStyle
 import app.chant.aumnamahshivaya.ui.components.Glow
+import app.chant.aumnamahshivaya.ui.components.Halo
 import app.chant.aumnamahshivaya.ui.components.LightBand
 import app.chant.aumnamahshivaya.ui.components.Lit
-import app.chant.aumnamahshivaya.ui.components.capsuleButton
 import app.chant.aumnamahshivaya.ui.components.capsuleFace
 import app.chant.aumnamahshivaya.ui.components.capsuleGlowFallback
 import app.chant.aumnamahshivaya.ui.components.shadowBlur
@@ -26,8 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -76,7 +75,7 @@ internal fun BeginButton(lit: () -> Lit, enabled: Boolean, onClick: () -> Unit, 
                 Modifier.matchParentSize().capsuleGlowFallback({ glow(run()).outline }, { glowRadius(run()) }),
             )
         }
-        Box(Modifier.capsuleButton(shape, enabled, onClick) { look(run(), 1.0) }, contentAlignment = Alignment.Center) {
+        CapsuleButton(shape, enabled, onClick, paint = { look(run(), 1.0) }) {
             InkText(BEGIN, Tokens.Typography.button, { look(run(), 1.0).tint })
             LightBand(BEGIN, Tokens.Typography.button, { run().shine }, sweep = LightBand.Sweep.ACROSS)
         }
@@ -123,10 +122,9 @@ internal fun RingRun(at: () -> Double, alpha: () -> Double, modifier: Modifier =
         if (a > 0.01) strokeBorder(ringStops(at(), a, ring), width)
     }
     Box(modifier) {
-        if (blurs) {
-            Canvas(Modifier.fillMaxSize().blur(3.dp, BlurredEdgeTreatment.Unbounded)) { run(2.dp.toPx()) }
+        Halo(3.dp, halo = { Canvas(Modifier.fillMaxSize().then(it)) { run(2.dp.toPx()) } }) {
+            Canvas(Modifier.fillMaxSize()) { run(0.8.dp.toPx()) }
         }
-        Canvas(Modifier.fillMaxSize()) { run(0.8.dp.toPx()) }
     }
 }
 

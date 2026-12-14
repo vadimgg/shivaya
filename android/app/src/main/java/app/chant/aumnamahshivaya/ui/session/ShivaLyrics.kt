@@ -71,7 +71,7 @@ internal fun ShivaLyrics(timeline: ChantTimeline, playback: Playback, sample: ()
                             SkyView.Frame(ShivaLyrics.NoWord, ShivaLyrics.FRAMES_PER_SECOND) { _, _ -> SkyView.Drawn.DRAWN }
                         } else {
                             val level = if (now.animated) ShivaLyrics.light(at = now.time, cue = cue) else ShivaLyrics.held
-                            val opacity = (1 - 0.92 * now.dim).toFloat()
+                            val opacity = now.opacity.toFloat()
                             SkyView.Frame(if (now.animated) null else opacity, ShivaLyrics.FRAMES_PER_SECOND) { w, h ->
                                 val lyric = ShivaLyrics.made(app.assets, image) ?: return@Frame SkyView.Drawn.FAILED
                                 // the slot's top in the view: its rise from the band's top, at the view's px a point

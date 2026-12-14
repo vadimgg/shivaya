@@ -3,9 +3,6 @@ package app.chant.aumnamahshivaya.ui.session
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Transition
@@ -34,6 +31,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.chant.aumnamahshivaya.animation.crossfade
 import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantSession
@@ -47,6 +45,7 @@ import app.chant.aumnamahshivaya.theme.Stage
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.theme.formatMinutes
 import app.chant.aumnamahshivaya.ui.components.CapsuleButton
+import app.chant.aumnamahshivaya.ui.components.CapsuleButtonLook
 import app.chant.aumnamahshivaya.ui.components.ChantIcon
 import app.chant.aumnamahshivaya.ui.components.CircleOfLight
 import app.chant.aumnamahshivaya.ui.components.CountLabel
@@ -109,7 +108,7 @@ internal fun Overlay(
     if (notice || noticeShown.isRunning) {
         InkText(
             "settling into stillness  ·  tap to keep the visuals", Tokens.Typography.caption,
-            ink.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()),
+            ink.light(Tokens.Emphasis.Text.soft),
             Modifier
                 .position { with(density) { Offset(width.toPx() / 2, Stage.y(Stage.sessionNoticeY, height).toPx()) } }
                 .graphicsLayer { alpha = noticeShown.value },
@@ -155,7 +154,7 @@ private fun Playing(
             RoundButton(ChantIcon.Symbol.PAUSE, Metrics.pauseSize, whenShown { controls.pause(run.id) })
             AnimatedContent(
                 still,
-                transitionSpec = { fadeIn(sessionFade(animated)) togetherWith fadeOut(sessionFade(animated)) },
+                transitionSpec = { crossfade(sessionFade(animated)) },
                 contentAlignment = Alignment.Center,
                 label = "choices",
             ) { still ->
@@ -204,7 +203,7 @@ private fun TimeLeft(run: ChantSession.Run, elapsed: State<Double>) {
         }
     }
     InkText(
-        words, Tokens.Typography.soft, LocalInk.current.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()),
+        words, Tokens.Typography.soft, LocalInk.current.light(Tokens.Emphasis.Text.soft),
         Modifier.padding(top = Metrics.timeLeftTop.dp),
     )
 }
@@ -233,24 +232,20 @@ private fun Paused(
         )
         Count(run, elapsed, animated, Modifier.padding(top = Metrics.countTop.dp))
         TimeLeft(run, elapsed)
-        CapsuleButton(
-            "END & RETURN",
-            onClick = { controls.stop(run.id) },
-            Modifier.padding(top = Metrics.endTop.dp),
-            style = Tokens.Typography.wide,
-            vertical = Metrics.endVertical,
-            horizontal = Metrics.endHorizontal,
-            emphasis = Tokens.Emphasis.Accent.secondary,
-            lineWidth = 0.6,
-        )
+        CapsuleButton("END & RETURN", EndAndReturnLook, { controls.stop(run.id) }, Modifier.padding(top = Metrics.endTop.dp))
         if (failure != null) {
             InkText(
                 failure.message, Tokens.Typography.caption,
-                ink.light.copy(alpha = Tokens.Emphasis.Text.soft.toFloat()), Modifier.padding(top = Metrics.timeLeftTop.dp),
+                ink.light(Tokens.Emphasis.Text.soft), Modifier.padding(top = Metrics.timeLeftTop.dp),
             )
         }
     }
 }
+
+/** END & RETURN's look (iOS: CapsuleButtonStyle). */
+private val EndAndReturnLook = CapsuleButtonLook(
+    Tokens.Typography.wide, Metrics.endVertical, Metrics.endHorizontal, Tokens.Emphasis.Accent.secondary, lineWidth = 0.6,
+)
 
 /** The session's pause and play: a circle of light with its symbol (CircleOfLight). */
 @Composable

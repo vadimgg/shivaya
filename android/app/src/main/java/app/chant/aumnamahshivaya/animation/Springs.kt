@@ -1,5 +1,6 @@
 package app.chant.aumnamahshivaya.animation
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.AnimationVector
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
@@ -9,6 +10,9 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import kotlin.math.PI
 
 // SwiftUI's animations in Compose, in one place, so the screens move as iOS's: its springs (by duration and bounce),
@@ -44,6 +48,9 @@ internal fun <T> linear(duration: Double, delay: Double = 0.0): TweenSpec<T> = t
  */
 internal fun <T> delayed(spec: FiniteAnimationSpec<T>, seconds: Double): FiniteAnimationSpec<T> =
     if (seconds <= 0) spec else Delayed(spec, (seconds * 1e9).toLong())
+
+/** A cross-fade in `spec` (iOS: the opacity transition): the new content fades in as the old fades out. */
+internal fun crossfade(spec: FiniteAnimationSpec<Float>): ContentTransform = fadeIn(spec) togetherWith fadeOut(spec)
 
 /** iOS's easeInOut curve (also the splash's, as a TimeInterpolator: Opening). */
 internal val EaseInOut: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)

@@ -22,7 +22,12 @@ private typealias Time = Tokens.Motion.Settings
  */
 internal object SettingsMotion {
     /** Which way a line, the veil or the footer's word is moving: into view, or out of it. */
-    enum class Way { COMING, GOING }
+    enum class Way {
+        COMING, GOING;
+
+        /** The opposite way (the veil comes as the start screen's lines go). */
+        val reversed: Way get() = if (this == GOING) COMING else GOING
+    }
 
     const val veil = Tokens.Color.Veil.settings
 

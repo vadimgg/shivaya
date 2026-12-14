@@ -1,14 +1,11 @@
 package app.chant.aumnamahshivaya.ui.components
 
-import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -23,8 +20,6 @@ import app.chant.aumnamahshivaya.theme.TextStyle
 import app.chant.aumnamahshivaya.theme.inkTracking
 import kotlin.math.PI
 import kotlin.math.sin
-
-private val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /** A landing's light at something: how warm it is (`glow`) and the light passing through it (`pass`, 0 … 1). */
 internal data class Lit(val glow: Double = 0.0, val pass: Double = -1.0)
@@ -61,11 +56,12 @@ internal fun LightBand(
         alpha = if (passage > 0 && passage < 1) 1f else 0f
     }) {
         // the halo beneath the band, as the lettering's size
-        if (blurs) Spacer(Modifier.matchParentSize().blur(4.dp, BlurredEdgeTreatment.Unbounded).band())
-        BasicText(
-            text, Modifier.inkTracking(style).band(), Ink.style(style).copy(textAlign = TextAlign.Center),
-            onTextLayout = { laidOut.layout = it },
-        )
+        Halo(4.dp, halo = { Spacer(Modifier.matchParentSize().then(it).band()) }) {
+            BasicText(
+                text, Modifier.inkTracking(style).band(), Ink.style(style).copy(textAlign = TextAlign.Center),
+                onTextLayout = { laidOut.layout = it },
+            )
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package app.chant.aumnamahshivaya.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,29 +26,46 @@ import app.chant.aumnamahshivaya.theme.TextStyle
 import app.chant.aumnamahshivaya.theme.Tokens
 
 /**
- * A quiet capsule button, as iOS's CapsuleButtonStyle: carved capitals in the accent within a fine outline of it. Its
- * text style, padding, brightness and outline's width are the place's (End & Return's, Return's). Begin, lit by the start screen's light, draws its own with the same look (CapsuleButtonStyle).
+ * A quiet capsule button, as iOS's CapsuleButtonStyle: carved capitals in the accent within a fine outline of it, in the
+ * place's look (CapsuleButtonLook: End & Return's, Return's). Begin, lit by the start screen's light, composes the core
+ * CapsuleButton with its own look (CapsuleButtonStyle).
+ */
+@Composable
+internal fun CapsuleButton(title: String, look: CapsuleButtonLook, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInk.current
+    val style = CapsuleButtonStyle(
+        look.vertical, look.horizontal, tint = ink.accent(look.emphasis),
+        outline = ink.accent(Tokens.Emphasis.outline), lineWidth = look.lineWidth,
+    )
+    CapsuleButton(style, enabled = true, onClick, modifier) {
+        InkText(title, look.text, style.tint)
+    }
+}
+
+/**
+ * A capsule button of `style`, padded as it is and with its `decorations` (its words) centred in it. Its outline, line
+ * width and fill are `paint`'s as it is drawn (Begin's, in the light passing), so a change of them composes nothing.
  */
 @Composable
 internal fun CapsuleButton(
-    title: String,
+    style: CapsuleButtonStyle,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    style: TextStyle,
-    vertical: Double,
-    horizontal: Double,
-    emphasis: Double,
-    lineWidth: Double,
+    paint: () -> CapsuleButtonStyle = { style },
+    decorations: @Composable BoxScope.() -> Unit,
 ) {
-    val ink = LocalInk.current
-    val look = CapsuleButtonStyle(
-        vertical, horizontal, tint = ink.accent(emphasis),
-        outline = ink.accent(Tokens.Emphasis.outline), lineWidth = lineWidth,
-    )
-    Box(modifier.capsuleButton(look, enabled = true, onClick), contentAlignment = Alignment.Center) {
-        InkText(title, style, look.tint)
-    }
+    Box(modifier.capsuleButton(style, enabled, onClick, paint), contentAlignment = Alignment.Center, content = decorations)
 }
+
+/** A place's capsule button (End & Return's, Return's): its words' style, padding, brightness and outline's width. */
+internal data class CapsuleButtonLook(
+    val text: TextStyle,
+    val vertical: Double,
+    val horizontal: Double,
+    val emphasis: Double,
+    val lineWidth: Double,
+)
 
 /**
  * The capsule buttons' look (iOS: CapsuleButtonStyle): carved capitals in `tint`, in a fine `outline` `lineWidth` dp

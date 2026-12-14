@@ -85,6 +85,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlin.time.Duration.Companion.seconds
 import app.chant.aumnamahshivaya.ui.opening.introLine
 
 internal typealias Metrics = Tokens.Layout.Setup
@@ -151,7 +152,7 @@ internal fun SetupScreen(
     LaunchedEffect(Unit) {
         // Measure the hidden settings once the start screen has had a chance to settle.
         intro?.awaitDone()
-        delay((Tokens.Motion.screenFade * 1_000).toLong())
+        delay(Tokens.Motion.screenFade.seconds)
         settingsPrepared = true
     }
 
@@ -403,10 +404,6 @@ private fun rememberChantReminder(): ChantReminder {
         ChantReminder(center, store, scope)
     }
 }
-
-/** The opposite way: the veil comes as the start screen's lines go. */
-private val SettingsMotion.Way.reversed: SettingsMotion.Way
-    get() = if (this == SettingsMotion.Way.GOING) SettingsMotion.Way.COMING else SettingsMotion.Way.GOING
 
 /** A soft tap as the chant changes (iOS: `.sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6))`). */
 @Composable

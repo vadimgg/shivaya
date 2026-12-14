@@ -3,8 +3,6 @@ package app.chant.aumnamahshivaya
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -26,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import app.chant.aumnamahshivaya.animation.crossfade
 import app.chant.aumnamahshivaya.animation.easeInOut
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.Playback
@@ -91,7 +90,7 @@ private fun Screens(
             if (initialState.visualsOff || targetState.visualsOff) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                fadeIn(screenFade) togetherWith fadeOut(screenFade)
+                crossfade(screenFade)
             }
         },
         contentKey = { it.screenKind },
