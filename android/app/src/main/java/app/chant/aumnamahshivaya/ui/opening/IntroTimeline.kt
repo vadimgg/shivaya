@@ -1,8 +1,10 @@
 package app.chant.aumnamahshivaya.ui.opening
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.Modifier
 import app.chant.aumnamahshivaya.animation.EaseInOut
 import app.chant.aumnamahshivaya.theme.Tokens
+import app.chant.aumnamahshivaya.ui.components.dissolve
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -184,3 +186,7 @@ internal enum class IntroLine(val rise: Float, val spread: Float, val blur: Floa
     BEGIN(rise = -14f, spread = 0f, blur = 0f),
     FOOTER(rise = -10f, spread = 0.08f, blur = 3f),
 }
+
+/** A start screen's line coming in after the intro (IntroLine), away until it leaves. */
+internal fun Modifier.introLine(intro: Intro?, line: IntroLine): Modifier =
+    if (intro == null) this else dissolve({ intro.lineAway(line) }, rise = line.rise, spread = line.spread, blur = line.blur)

@@ -1,38 +1,27 @@
 package app.chant.aumnamahshivaya.ui.settings
 
 import android.content.Intent
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.roundToIntRect
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,36 +29,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.reminders.ChantReminder
 import app.chant.aumnamahshivaya.session.ChantControls
@@ -79,22 +54,17 @@ import app.chant.aumnamahshivaya.session.ChantPreferences.Visuals
 import app.chant.aumnamahshivaya.theme.DesignSize
 import app.chant.aumnamahshivaya.theme.InkText
 import app.chant.aumnamahshivaya.theme.LocalInk
-import app.chant.aumnamahshivaya.theme.ReadingSize
 import app.chant.aumnamahshivaya.theme.Tokens
-import app.chant.aumnamahshivaya.ui.components.ChantIcon
 import app.chant.aumnamahshivaya.ui.components.ClosingOverlay
 import app.chant.aumnamahshivaya.ui.components.Feedback
-import app.chant.aumnamahshivaya.ui.components.Glow
 import app.chant.aumnamahshivaya.ui.components.MIN_TAP
 import app.chant.aumnamahshivaya.ui.components.ScreenTitle
 import app.chant.aumnamahshivaya.ui.components.SensoryFeedback
-import app.chant.aumnamahshivaya.ui.components.roundGlowFallback
-import app.chant.aumnamahshivaya.ui.components.shadowBlur
 import kotlinx.coroutines.delay
 
-private typealias Style = Tokens.Typography.Settings
-private typealias Emphasis = Tokens.Emphasis.Settings
-private typealias Metrics = Tokens.Layout.Settings
+internal typealias Style = Tokens.Typography.Settings
+internal typealias Emphasis = Tokens.Emphasis.Settings
+internal typealias Metrics = Tokens.Layout.Settings
 
 /**
  * The settings layer over the start screen: hidden, shown, or closing until its lines finish going (SettingsMotion.closed).
@@ -114,7 +84,7 @@ internal enum class SettingsOverlay : ClosingOverlay<SettingsOverlay> {
 private val visualRounds = listOf(1, 3, 9, 27)
 
 /** The lines that come in one after another, top to bottom: the name, then the sections and their rows. */
-private enum class Line { NAME, SESSION, LENGTH, VISUALS, TIMER, REMINDER, DAILY, REMINDER_MORE }
+internal enum class Line { NAME, SESSION, LENGTH, VISUALS, TIMER, REMINDER, DAILY, REMINDER_MORE }
 
 /**
  * The settings layer (iOS: SettingsView) shares the start screen's title line, palette, and artwork. Its rows read as
@@ -238,13 +208,13 @@ internal fun SettingsScreen(
 }
 
 /** Whether a layer takes taps, or lets them through to what lies beneath. */
-private enum class Taps { TAKEN, PASSED }
+internal enum class Taps { TAKEN, PASSED }
 
 /** The reminder's time editor: closed, or open beneath its row. */
 private enum class TimeEditor { CLOSED, OPEN }
 
 /** The menus of choices: Settings opens one at a time (iOS: SettingsView.Menu). */
-private enum class Menu { LENGTH, VISUALS }
+internal enum class Menu { LENGTH, VISUALS }
 
 /** The choices offered, in the session's own words: throughout, for the first few rounds, or off. */
 private fun visualsChoices(current: Visuals): List<Visuals> {
@@ -348,217 +318,3 @@ private fun ReminderMore(
  * and read only by the composition that writes it.
  */
 private class LastMinute(var minute: Int)
-
-/** A section: its name in the accent's capitals, a heading, then its rows, in the system's font size. */
-@Composable
-private fun Group(title: String, order: Line, way: SettingsMotion.Way, content: @Composable ColumnScope.() -> Unit) {
-    // in the system's font size, as the rest of the app's lettering isn't (DesignScale)
-    ReadingSize {
-        Column {
-            InkText(
-                title, Tokens.Typography.label, LocalInk.current.accent(Tokens.Emphasis.Accent.normal),
-                Modifier
-                    .padding(bottom = Metrics.sectionBottom.dp)
-                    .settingsLine(way, order.ordinal)
-                    .semantics { heading() },
-            )
-            content()
-        }
-    }
-}
-
-/**
- * A row: at least the row's height, a hairline rule beneath, and within it its label: its pieces in a line `spacing`
- * apart, at least a tap's height (iOS: `row` and `settingLabel`; a label's 8, a switch's 12). The whole row takes the
- * tap. `onLabelBounds` hears where the label stands (window px), for a menu's choices to open over it.
- */
-@Composable
-private fun SettingRow(
-    modifier: Modifier,
-    spacing: Dp = 8.dp,
-    onLabelBounds: (IntRect) -> Unit = {},
-    content: @Composable RowScope.() -> Unit,
-) {
-    val rule = LocalInk.current.accent(Emphasis.rule)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .drawBehind {
-                val thickness = 0.5.dp.toPx()
-                drawRect(rule, Offset(0f, size.height - thickness), Size(size.width, thickness))
-            }
-            .padding(vertical = Metrics.rowVertical.dp)
-            .heightIn(min = Metrics.rowMinHeight.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = MIN_TAP)
-                .onGloballyPositioned { onLabelBounds(it.boundsInWindow().roundToIntRect()) },
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
-    }
-}
-
-/** The least room between a row's name and its value or switch, beside the row's spacing (iOS: Spacer(minLength: 8)). */
-@Composable
-private fun RowScope.Gap() {
-    Spacer(Modifier.width(8.dp))
-}
-
-/** A row's name, and beneath it, when it needs one, a line saying what it does. */
-@Composable
-private fun Titled(title: String, caption: String?, modifier: Modifier = Modifier) {
-    val ink = LocalInk.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Metrics.captionSpacing.dp)) {
-        InkText(title, Style.rowTitle, ink.light, align = TextAlign.Start)
-        if (caption != null) Caption(caption)
-    }
-}
-
-/** A quiet line saying what a row does, or why it can't. */
-@Composable
-private fun Caption(text: String) {
-    InkText(
-        text, Tokens.Typography.caption, LocalInk.current.light.copy(alpha = Tokens.Emphasis.Text.quiet.toFloat()),
-        align = TextAlign.Start,
-    )
-}
-
-/** A row's value at its right, in the accent, with the chevrons saying a tap changes it. */
-@Composable
-private fun SettingValue(value: String) {
-    val ink = LocalInk.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        InkText(value, Tokens.Typography.soft, ink.accent, align = TextAlign.End)
-        ChantIcon(
-            ChantIcon.Symbol.UNFOLD_MORE, with(LocalDensity.current) { 15.sp.toDp() },
-            ink.accent(Tokens.Emphasis.Accent.secondary),
-        )
-    }
-}
-
-/**
- * A row that opens its menu of choices (`field`), its current one in the accent at the right; the choices open in a
- * ChoicesPanel beside its value while `menu` is this one (iOS: SettingsView.settingMenu).
- */
-@Composable
-private fun <T> MenuRow(
-    title: String,
-    field: Menu,
-    menu: Menu?,
-    setMenu: (Menu?) -> Unit,
-    choices: List<T>,
-    current: T,
-    name: (T) -> String,
-    taps: Taps,
-    area: IntRect,
-    modifier: Modifier,
-    caption: String? = null,
-    choose: (T) -> Unit,
-) {
-    var label by remember { mutableStateOf(IntRect.Zero) }
-    val value = name(current)
-    // as its choices close (a choice, Back, a tap outside), TalkBack's focus comes back to the row (iOS: dismissMenu),
-    // once the panel's window has gone
-    val rowFocus = remember { FocusRequester() }
-    var shownMenu by remember { mutableStateOf(menu) }
-    LaunchedEffect(menu) {
-        if (shownMenu == field && menu == null && taps == Taps.TAKEN) {
-            withFrameNanos {}
-            rowFocus.requestFocus()
-        }
-        shownMenu = menu
-    }
-    SettingRow(
-        modifier
-            .focusRequester(rowFocus)
-            .then(if (taps == Taps.TAKEN) Modifier.clickable(role = Role.DropdownList) { setMenu(field) } else Modifier)
-            .clearAndSetSemantics {
-                contentDescription = title
-                stateDescription = value
-                role = Role.DropdownList
-                onClick { setMenu(field); true }
-            },
-        onLabelBounds = { label = it },
-    ) {
-        Titled(title, caption, Modifier.weight(1f))
-        Gap()
-        SettingValue(value)
-        if (menu == field) {
-            ChoicesPanel(title, choices, selection = current, name, ChoicePlacement(label, area), close = { setMenu(null) }) {
-                setMenu(null)
-                choose(it)
-            }
-        }
-    }
-}
-
-/** A row with a switch drawn in the ink (InkSwitch). The whole row toggles it; TalkBack reads it as a switch. */
-@Composable
-private fun SwitchRow(
-    title: String,
-    on: Boolean,
-    taps: Taps,
-    modifier: Modifier,
-    caption: String? = null,
-    enabled: Boolean = true,
-    toggle: (Boolean) -> Unit,
-) {
-    SettingRow(
-        modifier.then(
-            if (taps == Taps.TAKEN) Modifier.toggleable(on, enabled, Role.Switch, onValueChange = toggle) else Modifier,
-        ),
-        spacing = 12.dp,
-    ) {
-        Titled(title, caption, Modifier.weight(1f))
-        Gap()
-        InkSwitch(on, enabled)
-    }
-}
-
-/**
- * A switch drawn in the chant's ink: a hairline track, its knob dim at rest and lit when on, in place of the system's
- * bright white knob, which outshone everything else on the dark. Its size is iOS's (in code there too).
- */
-@Composable
-private fun InkSwitch(on: Boolean, enabled: Boolean = true) {
-    val ink = LocalInk.current
-    val lit by animateFloatAsState(if (on) 1f else 0f, SettingsMotion.toggle, label = "switch")
-    val width = 48.dp
-    val height = 28.dp
-    val knob = 20.dp
-    val inset = 4.dp
-    Box(
-        Modifier
-            .size(width, height)
-            .graphicsLayer { alpha = if (enabled) 1f else Emphasis.switchDisabled.toFloat() }
-            .drawBehind {
-                val radius = CornerRadius(size.height / 2)
-                drawRoundRect(ink.accent(Emphasis.switchOnFill * lit), cornerRadius = radius)
-                val stroke = 0.8.dp.toPx()
-                drawRoundRect(
-                    lerp(ink.accent(Emphasis.switchOffStroke), ink.accent(Emphasis.switchOnStroke), lit),
-                    Offset(stroke / 2, stroke / 2), Size(size.width - stroke, size.height - stroke),
-                    CornerRadius((size.height - stroke) / 2), style = Stroke(stroke),
-                )
-            },
-    ) {
-        val place = Modifier.offset { IntOffset((inset + (width - knob - inset * 2) * lit).roundToPx(), inset.roundToPx()) }
-        // the knob's glow when on (iOS: a shadow of 6 pt in the accent): the knob blurred beneath it (Android 12 and
-        // later), or before, a radial gradient as far
-        val glow = ink.accent(Emphasis.switchKnobGlow * lit)
-        if (Glow.drawn == Glow.BLURRED) Box(place.size(knob).shadowBlur(6.0).background(glow, CircleShape))
-        Box(
-            place
-                .size(knob)
-                .roundGlowFallback(glow, 6.0)
-                .background(ink.accent(Emphasis.switchOffKnob), CircleShape)
-                .graphicsLayer { alpha = lit }
-                .background(ink.lightToAccent, CircleShape),
-        )
-    }
-}

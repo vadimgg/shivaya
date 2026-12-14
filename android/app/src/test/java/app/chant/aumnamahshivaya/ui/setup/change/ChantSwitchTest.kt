@@ -12,7 +12,6 @@ import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.session.PlaybackClock
 import app.chant.aumnamahshivaya.session.SessionDisplay
 import app.chant.aumnamahshivaya.session.SessionPlan
-import app.chant.aumnamahshivaya.ui.setup.change.ChantSwitch.Handoff
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

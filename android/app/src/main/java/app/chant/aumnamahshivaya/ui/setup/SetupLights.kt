@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.blur
@@ -24,11 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.Shader
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.SweepGradientShader
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,7 +53,7 @@ private typealias Emphasis = Tokens.Emphasis.Setup
  * Whether the halos are drawn: Modifier.blur needs Android 12 (RenderEffect), and is ignored before it, where a halo
  * would show as a sharp copy of its light.
  */
-private val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+internal val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /**
  * The mantra's name (iOS: MantraTitle): carved capitals in its chant's light turning to its accent, the Devanagari
@@ -144,63 +138,6 @@ private fun glint(tone: InkPalette, gather: Double): Brush {
         maxOf(0.5, 1 - c - w).toFloat() to none, (1 - c).toFloat() to light,
         minOf(1.0, 1 - c + w).toFloat() to none, 1f to none,
     )
-}
-
-/**
- * Two lights running round a capsule's outline from its top, one each way, meeting at its bottom (`at` 0 … 1 where they
- * are, `alpha` how bright, both read as they are drawn), over the capsule the modifier gives it. The halo blurs on
- * Android 12 and later; before, only the fine line shows.
- */
-@Composable
-internal fun RingRun(at: () -> Double, alpha: () -> Double, modifier: Modifier = Modifier) {
-    val running by remember(alpha) { derivedStateOf { alpha() > 0.01 } }
-    if (!running) return
-    val ring = LocalInk.current.ring
-    fun DrawScope.run(width: Float) {
-        val a = alpha()
-        if (a > 0.01) strokeBorder(ringStops(at(), a, ring), width)
-    }
-    Box(modifier) {
-        if (blurs) {
-            Canvas(Modifier.fillMaxSize().blur(3.dp, BlurredEdgeTreatment.Unbounded)) { run(2.dp.toPx()) }
-        }
-        Canvas(Modifier.fillMaxSize()) { run(0.8.dp.toPx()) }
-    }
-}
-
-/** From the top (0) round to the bottom (0.5): a bright head, a short tail of light behind it, each way. */
-private fun ringStops(at: Double, alpha: Double, ring: Color): List<Pair<Float, Color>> {
-    val r = 0.5 * at
-    val tail = 0.18
-    val lead = 0.03
-    val light = ring.copy(alpha = (0.65 * alpha).toFloat())
-    val none = light.copy(alpha = 0f)
-    fun clip(x: Double, lo: Double, hi: Double) = x.coerceIn(lo, hi).toFloat()
-    return listOf(
-        0f to none, clip(r - tail, 0.0, 0.5) to none,
-        clip(r, 0.0, 0.5) to light, clip(r + lead, 0.0, 0.5) to none,
-        clip(1 - r - lead, 0.5, 1.0) to none, clip(1 - r, 0.5, 1.0) to light,
-        clip(1 - r + tail, 0.5, 1.0) to none, 1f to none,
-    )
-}
-
-/** A capsule's outline `width` px wide inside its bounds, in an angular gradient from the top round clockwise. */
-private fun DrawScope.strokeBorder(stops: List<Pair<Float, Color>>, width: Float) {
-    val inset = width / 2
-    val box = Size(size.width - width, size.height - width)
-    drawRoundRect(
-        AngularBrush(stops), Offset(inset, inset), box, CornerRadius(box.minDimension / 2), style = Stroke(width),
-    )
-}
-
-/** An angular gradient round the middle, starting at the top and running clockwise (iOS: from −90°). */
-private class AngularBrush(private val stops: List<Pair<Float, Color>>) : ShaderBrush() {
-    override fun createShader(size: Size): Shader {
-        val middle = Offset(size.width / 2, size.height / 2)
-        return SweepGradientShader(middle, stops.map { it.second }, stops.map { it.first }).apply {
-            setLocalMatrix(android.graphics.Matrix().apply { setRotate(-90f, middle.x, middle.y) })
-        }
-    }
 }
 
 /**

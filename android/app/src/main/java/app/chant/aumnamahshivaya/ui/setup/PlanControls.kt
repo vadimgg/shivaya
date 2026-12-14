@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.chant.aumnamahshivaya.animation.easeInOut
-import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences.LengthOptions
 import app.chant.aumnamahshivaya.session.SessionPlan
@@ -34,23 +33,17 @@ import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.TextStyle
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.theme.inkTracking
-import app.chant.aumnamahshivaya.ui.components.CapsuleButtonStyle
 import app.chant.aumnamahshivaya.ui.components.Glow
 import app.chant.aumnamahshivaya.ui.components.GlowingText
 import app.chant.aumnamahshivaya.ui.components.LightBand
 import app.chant.aumnamahshivaya.ui.components.Lit
 import app.chant.aumnamahshivaya.ui.components.NumericText
-import app.chant.aumnamahshivaya.ui.components.capsuleButton
-import app.chant.aumnamahshivaya.ui.components.capsuleFace
-import app.chant.aumnamahshivaya.ui.components.capsuleGlowFallback
-import app.chant.aumnamahshivaya.ui.components.shadowBlur
 import app.chant.aumnamahshivaya.ui.components.WordButton
 import app.chant.aumnamahshivaya.ui.components.WordDot
 import app.chant.aumnamahshivaya.ui.components.choiceEmphasis
 import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
 import app.chant.aumnamahshivaya.ui.settings.settingsAway
 import app.chant.aumnamahshivaya.ui.setup.counts.ValueWheel
-import kotlin.math.pow
 
 // The start screen's controls, for either chant: how long to chant (CountChoice) and Begin (BeginButton). Each can be
 // lit by the light passing over the screen (`Lit`: Aum's landing drops, Shiva's gusts, the changing wave), and each
@@ -204,74 +197,3 @@ private fun MeasureWidth() {
 }
 
 private val measurePadding = Modifier.padding(vertical = Tokens.Layout.Setup.measureVertical.dp, horizontal = Tokens.Layout.Setup.measureHorizontal.dp)
-
-/**
- * Begin, and its light when a landing's light reaches it: two lights set off round its outline from the top at the
- * pace the light arrived (~320 dp/s), slowing smoothly to rest as they meet at the bottom (1.5 s); as they settle it
- * fills with a faint warm glow and a shine passes across the word; then it settles. Its glow is the button blurred
- * beneath it, as iOS's shadow (Android 12 and later; before, a haze round it: Glow). Its light is read as it is
- * drawn, so light passing composes it only as it comes and goes. Disabled (while the chant changes or loads), its word
- * fades to faint, as iOS's disabled button dims.
- */
-@Composable
-internal fun BeginButton(lit: () -> Lit, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val ink = LocalInk.current
-    val run = { BeginRun(lit().run) }
-    fun look(run: BeginRun, strength: Double): CapsuleButtonStyle {
-        val tint = if (enabled) Tokens.Emphasis.Accent.strong + 0.1 * run.warm else Tokens.Emphasis.faint
-        return CapsuleButtonStyle(
-            Tokens.Layout.Setup.beginVertical, Tokens.Layout.Setup.beginHorizontal,
-            tint = ink.accent(tint * strength), outline = ink.accent((Tokens.Emphasis.outline + 0.2 * run.warm) * strength),
-            lineWidth = 0.6 + 0.15 * run.warm, fill = ink.accent(0.09 * run.filled * strength),
-        )
-    }
-    /** Its glow's look: the button at the glow's strength. */
-    fun glow(run: BeginRun) = look(run, Tokens.Emphasis.Setup.beginGlow + 0.18 * run.warm + 0.15 * run.filled)
-    /** How far its glow spreads (iOS's shadow radius). */
-    fun glowRadius(run: BeginRun) = 14 + 6 * run.warm
-    // its padding and size, which the light doesn't change
-    val shape = look(BeginRun(0.0), 1.0)
-    Box(modifier, contentAlignment = Alignment.Center) {
-        when (Glow.drawn) {
-            Glow.BLURRED -> Box(
-                Modifier.matchParentSize().clearAndSetSemantics {}.shadowBlur { glowRadius(run()) }
-                    .capsuleFace(shape) { glow(run()) },
-                contentAlignment = Alignment.Center,
-            ) {
-                InkText(BEGIN, Tokens.Typography.button, { glow(run()).tint })
-            }
-            Glow.STAND_IN -> Box(
-                Modifier.matchParentSize().capsuleGlowFallback({ glow(run()).outline }, { glowRadius(run()) }),
-            )
-        }
-        Box(Modifier.capsuleButton(shape, enabled, onClick) { look(run(), 1.0) }, contentAlignment = Alignment.Center) {
-            InkText(BEGIN, Tokens.Typography.button, { look(run(), 1.0).tint })
-            LightBand(BEGIN, Tokens.Typography.button, { run().shine }, sweep = LightBand.Sweep.ACROSS)
-        }
-        RingRun({ run().ring }, { run().shown }, Modifier.matchParentSize())
-    }
-}
-
-/** Begin's run at `u`, the time through it (0 … 1, and on as it settles). */
-private class BeginRun(u: Double) {
-    /** Where the lights are: quick, easing to rest. */
-    val ring = 1 - (1 - u.coerceIn(0.0, 1.0)).pow(2.2)
-    val shown = if (u > 0 && u < 1.05) smoothstep(0.0, 0.06, u) * (1 - smoothstep(0.8, 1.05, u)) else 0.0
-    val warm = smoothstep(0.0, 0.1, u) * (1 - smoothstep(0.95, 1.7, u))
-    val filled = smoothstep(0.5, 0.78, u) * (1 - smoothstep(0.95, 1.65, u))
-
-    /** The shine across the word. */
-    val shine = (u - 0.55) / 0.5
-}
-
-/** Time through Begin's run (0 … 1): the light arrived at ~320 dp/s (a pass of 0.75 s) and the run takes 1.5 s. */
-private val Lit.run: Double get() = pass * 0.75 / 1.5
-
-/**
- * The light as Begin shows it: only its passage, while anything of it shows (its run from 0 until it has settled at
- * 1.7), so light that has gone by compares equal to none and Begin isn't composed again for it.
- */
-internal val Lit.onBegin: Lit get() = if (run > 0 && run < 1.7) Lit(pass = pass) else Lit()
-
-/** Begin's word, in capitals as iOS writes it (Cinzel draws lower case as small capitals). */
-private const val BEGIN = "BEGIN"

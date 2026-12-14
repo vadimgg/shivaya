@@ -93,9 +93,6 @@ internal fun ShivaLyrics(timeline: ChantTimeline, playback: Playback, sample: ()
 }
 
 /** ShivaLyrics' timing, its masks and its layout (iOS: ShivaLyrics' statics); its GL drawing is KindleRenderer.Lyric. */
-/** The shared playback display inputs for a lyric. */
-internal data class LyricSample(val time: Double, val dim: Double, val animated: Boolean)
-
 internal object ShivaLyrics {
     /** The light of a sung word: its print, its wider glow, its rise (pt) and the stage's soft edge (pt). */
     data class Level(val ink: Double, val glow: Double, val offset: Double, val maskEdge: Double)
