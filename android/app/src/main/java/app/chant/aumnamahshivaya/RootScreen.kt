@@ -29,6 +29,7 @@ import app.chant.aumnamahshivaya.animation.easeInOut
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.debug.DebugLaunch
+import app.chant.aumnamahshivaya.reminders.ReminderModel
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences.Visuals
 import app.chant.aumnamahshivaya.session.ChantSession.Phase
@@ -52,19 +53,20 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * as iOS's RootView, each pressed control dimming as iOS's plain buttons do (PlainButton). It reads the session's phase as state, and while a session runs its clock for the session's
  * overlay, at 0.25 s steps (`elapsed`).
  * `intro` is the window's intro (Intro), drawn over the screens until it has opened onto them; the start screen holds
- * its sky and lines for it.
+ * its sky and lines for it. `reminders` is the window's daily reminder (ReminderModel), which the start screen shows.
  * Debug: `debugLaunch` reaches the start screen, which calls `debugLaunchShown` once it has followed it, and each
  * session's screen.
  */
 @Composable
 internal fun RootScreen(
     controls: ChantControls?,
+    reminders: ReminderModel,
     intro: Intro?,
     debugLaunch: DebugLaunch?,
     debugLaunchShown: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (controls != null) Screens(controls, intro, debugLaunch, debugLaunchShown)
+        if (controls != null) Screens(controls, reminders, intro, debugLaunch, debugLaunchShown)
         if (intro != null && !intro.isDone) {
             val current by rememberUpdatedState(controls)
             IntroOverlay(intro, screen = { current?.let { introScreen(it.phase.value) } })
@@ -76,6 +78,7 @@ internal fun RootScreen(
 @Composable
 private fun Screens(
     controls: ChantControls,
+    reminders: ReminderModel,
     intro: Intro?,
     debugLaunch: DebugLaunch?,
     debugLaunchShown: () -> Unit,
@@ -99,7 +102,7 @@ private fun Screens(
         CompositionLocalProvider(LocalInk provides InkPalette.of(shown.chant), LocalIndication provides PlainButton) {
             when (shown) {
                 is Phase.Setup -> SetupScreen(
-                    shown, controls, intro, debugLaunch, debugLaunchShown,
+                    shown, controls, reminders, intro, debugLaunch, debugLaunchShown,
                     // still while the intro plays over it (its first frame is still drawn: the intro waits for it)
                     skyPlayback = if (phase is Phase.Setup && intro?.holdsSky != true) Playback.PLAYING else Playback.PAUSED,
                 )

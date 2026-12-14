@@ -1,5 +1,8 @@
 package app.chant.aumnamahshivaya.graphics
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import app.chant.aumnamahshivaya.chant.TuningFile
 import app.chant.aumnamahshivaya.chant.doubles
 import org.json.JSONObject
@@ -101,4 +104,15 @@ internal data class AumTuning(
             }
         }
     }
+}
+
+/**
+ * Aum's numbers as a screen reads them (iOS: AumTuning.current, which its screens unwrap): aum.json is bundled with the
+ * app and read once for it (OpeningModel reads it off the main thread as the window opens), so a screen finds it read.
+ * The app can't run without it: missing or malformed, this throws, as loading the session's assets does (ChantAssets).
+ */
+@Composable
+internal fun rememberAumTuning(): AumTuning {
+    val assets = LocalContext.current.assets
+    return remember { checkNotNull(AumTuning.current(assets)) { "aum.json missing, or malformed" } }
 }

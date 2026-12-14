@@ -53,14 +53,14 @@ internal fun waveOrigin(aum: AumTuning, screen: Size): Offset {
 }
 
 /**
- * The pictures drawn, each a chant's (`Picture`): the chant's, or both while one gives way to the other (ChantSwitch's
- * `pictures`), Aum's showing through the snow as it thickens when the snow carries the change (`snowBackdropReveal`).
- * `dropTop` gives where Aum's drops gather (image px).
+ * The pictures drawn, each a chant's (`Picture`): the chant's (`chant`, the start screen's, as SetupScreen has it), or
+ * both while one gives way to the other (ChantSwitch's `pictures`), Aum's showing through the snow as it thickens when
+ * the snow carries the change (`snowBackdropReveal`). `dropTop` gives where Aum's drops gather (image px).
  */
 @Composable
 internal fun Backdrop(
-    change: ChantSwitch, aum: AumTuning, screen: Size, origin: Offset, playback: Playback, warmCrown: Boolean,
-    dropTop: () -> Double,
+    change: ChantSwitch, chant: Chant, aum: AumTuning, screen: Size, origin: Offset, playback: Playback,
+    warmCrown: Boolean, dropTop: () -> Double,
 ) {
     val snow = change.blizzard.takeIf { change.isSnowing }
     val frame = frameTime(paused = snow == null, minimumInterval = 1.0 / BlizzardWeather.FRAMES_PER_SECOND)
@@ -76,13 +76,15 @@ internal fun Backdrop(
             snow?.clip == BlizzardPlayback.Clip.BAKED && snow.hasBakedFrame && snow.elapsed < 2.64
         }
     }
-    val warming = warmCrown && !change.isActive && change.chant == Chant.AUM_NAMAH_SHIVAYA
+    val warming = warmCrown && !change.isActive && chant == Chant.AUM_NAMAH_SHIVAYA
     // Hold Aum's surface between switches so the snow reveal can reuse it immediately.
-    val keepAum = !change.isActive && change.chant == Chant.SHIVA_SHIVA
+    val keepAum = !change.isActive && chant == Chant.SHIVA_SHIVA
     val pictures = when {
         warming -> listOf(Chant.AUM_NAMAH_SHIVAYA, Chant.SHIVA_SHIVA)
         keepAum -> listOf(Chant.SHIVA_SHIVA, Chant.AUM_NAMAH_SHIVAYA)
-        else -> change.pictures
+        // both, while one gives way to the other (read from the change alone: no chant of its own then)
+        change.isActive -> change.pictures
+        else -> listOf(chant)
     }
     Box(
         Modifier.fillMaxSize().graphicsLayer {
@@ -90,16 +92,16 @@ internal fun Backdrop(
             alpha = if (snow?.hasBakedFrame == true) liveBlizzardBackdropOpacity(snow.elapsed) else 1f
         }.background(Color.Black),
     ) {
-        for (chant in pictures) key(chant) {
-            val preparing = warming && chant == Chant.SHIVA_SHIVA
-            val hidden = preparing || (keepAum && chant == Chant.AUM_NAMAH_SHIVAYA)
+        for (picture in pictures) key(picture) {
+            val preparing = warming && picture == Chant.SHIVA_SHIVA
+            val hidden = preparing || (keepAum && picture == Chant.AUM_NAMAH_SHIVAYA)
             val mask = when {
                 hidden -> Modifier.graphicsLayer { alpha = 0f }
                 snow == null -> Modifier
                 else -> Modifier.graphicsLayer {
                     // Once Aum is opaque, Kailash can stay mounted but invisible.
                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                    alpha = when (chant) {
+                    alpha = when (picture) {
                         Chant.AUM_NAMAH_SHIVAYA -> aumReveal
                         Chant.SHIVA_SHIVA -> if (aumReveal >= 1f) 0f else 1f
                     }
@@ -107,11 +109,11 @@ internal fun Backdrop(
             }
             Box(Modifier.fillMaxSize().then(mask)) {
                 val picturePlayback = when {
-                    hidden || (chant == Chant.AUM_NAMAH_SHIVAYA && holdRim) -> Playback.PAUSED
-                    playback == Playback.PLAYING -> change.picturePlayback(chant)
+                    hidden || (picture == Chant.AUM_NAMAH_SHIVAYA && holdRim) -> Playback.PAUSED
+                    playback == Playback.PLAYING -> change.picturePlayback(picture)
                     else -> playback
                 }
-                Picture(chant, change, aum, screen, origin, picturePlayback, preparing, dropTop)
+                Picture(picture, change, aum, screen, origin, picturePlayback, preparing, dropTop)
             }
         }
     }

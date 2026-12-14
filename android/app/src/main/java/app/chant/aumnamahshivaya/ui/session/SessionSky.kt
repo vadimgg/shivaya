@@ -4,16 +4,15 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.Playback
-import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.KailashLight
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
 import app.chant.aumnamahshivaya.graphics.SkyView
+import app.chant.aumnamahshivaya.graphics.rememberAumTuning
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.session.SessionDisplay
@@ -29,7 +28,7 @@ import app.chant.aumnamahshivaya.theme.Tokens
 internal fun Sky(run: ChantSession.Run, playback: Playback, mode: Mode, picture: SessionDisplay.Picture, controls: ChantControls) {
     when (run.chant) {
         Chant.AUM_NAMAH_SHIVAYA -> {
-            val timings = AumTuning.current(LocalContext.current.assets)?.timings ?: return
+            val timings = rememberAumTuning().timings
             // Give the full painting a 33 ms frame budget, keeping the chant's clock independent of drawing.
             KindleSky(playback, resolution = SkyView.Resolution.ARTWORK_1080, maxFramesPerSecond = 30) {
                 val t = controls.elapsed

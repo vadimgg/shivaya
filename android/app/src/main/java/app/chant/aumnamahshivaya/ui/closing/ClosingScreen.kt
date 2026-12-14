@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -29,13 +28,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.chant.aumnamahshivaya.animation.frameSeconds
 import app.chant.aumnamahshivaya.chant.Chant
-import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.KailashLight
 import app.chant.aumnamahshivaya.graphics.KindleLight
 import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
 import app.chant.aumnamahshivaya.graphics.SkyView
+import app.chant.aumnamahshivaya.graphics.rememberAumTuning
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences.AfterChant
 import app.chant.aumnamahshivaya.session.ChantSession
@@ -69,9 +68,9 @@ internal fun ClosingScreen(result: ChantSession.Result, controls: ChantControls)
         val fullHeight = maxHeight
         when (result.chant) {
             Chant.AUM_NAMAH_SHIVAYA -> {
-                val timings = AumTuning.current(LocalContext.current.assets)?.timings
+                val timings = rememberAumTuning().timings
                 val shownAt = remember { frameSeconds() }
-                if (timings != null) KindleSky(resolution = SkyView.Resolution.ARTWORK) {
+                KindleSky(resolution = SkyView.Resolution.ARTWORK) {
                     KindleLight.resting(timings, frameSeconds() - shownAt, drops = false)
                 }
             }

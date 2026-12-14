@@ -28,6 +28,7 @@ import androidx.compose.ui.util.lerp
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.KindlePlacement
+import app.chant.aumnamahshivaya.graphics.rememberAumTuning
 import app.chant.aumnamahshivaya.theme.Color
 import app.chant.aumnamahshivaya.theme.Stage
 import app.chant.aumnamahshivaya.theme.Tokens
@@ -46,8 +47,8 @@ import kotlinx.coroutines.flow.first
 @Composable
 internal fun IntroOverlay(intro: Intro, screen: () -> Intro.Screen?) {
     val context = LocalContext.current
-    // Aum's numbers (bundled, read already by the service): where the start screen draws the rim, and its crown
-    val aum = remember { AumTuning.current(context.assets) }
+    // Aum's numbers (read already as the window opened): where the start screen draws the rim, and its crown
+    val aum = rememberAumTuning()
     var size by remember { mutableStateOf(IntSize.Zero) }
     // the splash's square in the system's own density, as the splash draws it (the screens' is DesignScale's)
     val look = remember(aum) { Look(aum, SPLASH_SQUARE * context.resources.displayMetrics.density) }
@@ -84,9 +85,9 @@ internal fun IntroOverlay(intro: Intro, screen: () -> Intro.Screen?) {
 }
 
 /** How the intro lands on the screen beneath: on Aum's start screen's rim, once its sky has drawn it; else it fades. */
-private fun landing(screen: Intro.Screen, skyShown: Boolean, aum: AumTuning?, size: IntSize): Intro.Landing {
+private fun landing(screen: Intro.Screen, skyShown: Boolean, aum: AumTuning, size: IntSize): Intro.Landing {
     val start = screen as? Intro.Screen.Start
-    if (start?.chant != Chant.AUM_NAMAH_SHIVAYA || !skyShown || aum == null || size == IntSize.Zero) {
+    if (start?.chant != Chant.AUM_NAMAH_SHIVAYA || !skyShown || size == IntSize.Zero) {
         return Intro.Landing.Fade(holds = start != null)
     }
     val (center, side) = KindlePlacement.onScreen(
@@ -99,14 +100,12 @@ private fun landing(screen: Intro.Screen, skyShown: Boolean, aum: AumTuning?, si
  * The intro's look at each frame: the veil, the picture where it stands, and its light (IntroTimeline's glow: the rim
  * brightened, its glow and its crown's glint).
  */
-private class Look(aum: AumTuning?, private val splashSide: Float) {
+private class Look(aum: AumTuning, private val splashSide: Float) {
     /** The crown, where the drops land, from the square's centre in its sides (aum.json's dropImpact). */
-    private val crown: Offset = aum?.let {
-        Offset(
-            ((it.dropImpact[0] - it.splashRim.center[0]) / it.splashRim.side).toFloat(),
-            ((it.dropImpact[1] - it.splashRim.center[1]) / it.splashRim.side).toFloat(),
-        )
-    } ?: Offset(0f, -0.11f)
+    private val crown: Offset = Offset(
+        ((aum.dropImpact[0] - aum.splashRim.center[0]) / aum.splashRim.side).toFloat(),
+        ((aum.dropImpact[1] - aum.splashRim.center[1]) / aum.splashRim.side).toFloat(),
+    )
 
     /** The glint's colour: the light passing over Aum's lettering. */
     private val glint = Color(Tokens.Color.AumNamahShivaya.glint)

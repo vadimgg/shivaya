@@ -49,7 +49,6 @@ import app.chant.aumnamahshivaya.ui.components.Lit
 import app.chant.aumnamahshivaya.ui.components.accessibleButton
 import app.chant.aumnamahshivaya.ui.components.dissolve
 import app.chant.aumnamahshivaya.ui.components.onLettering
-import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
 import app.chant.aumnamahshivaya.ui.opening.Intro
 import app.chant.aumnamahshivaya.ui.opening.IntroLine
 import app.chant.aumnamahshivaya.ui.settings.settingsAway
@@ -65,35 +64,27 @@ import app.chant.aumnamahshivaya.ui.opening.introLine
  * The title and the plan (iOS: SetupView's `titleAndPlan(in:at:wave:)`): the chant's name, the count's controls crossing
  * over in the wave's light as it reaches them, why the last session stopped if it failed, Begin, and the thread of light
  * the drops are drawn down. They are drawn while light passes or the chant changes (each frame while it changes, 30 a
- * second otherwise), and stand between. `titleBottom` is the Devanagari's foot on screen (px; `onTitleBottom` reports
- * it), `originY` the screen's top in the root (px).
+ * second otherwise), and stand between. The screen's state (`screen`) gives the change and the light, how its lines
+ * give way, and takes where the Devanagari's foot and the chosen count stand.
  */
 @Composable
 internal fun TitleAndPlan(
     setup: ChantSession.Phase.Setup,
     controls: ChantControls,
-    change: ChantSwitch,
-    light: StartScreenLight,
+    screen: StartScreenState,
     wave: ChantChange,
-    countPanel: CountPanel,
     ink: State<InkPalette>,
     intro: Intro?,
     titleTop: Dp,
     footer: Dp,
-    away: SettingsMotion.Way,
-    countAway: SettingsMotion.Way,
-    panelMounted: Boolean,
-    titleBottom: Float?,
-    originY: () -> Float,
-    changeChant: () -> Unit,
-    openCountPanel: () -> Unit,
-    onTitleBottom: (Float) -> Unit,
-    onChosenBounds: (Rect) -> Unit,
     modifier: Modifier,
 ) {
+    val change = screen.change
+    val light = screen.light
+    val away = screen.away
     val titleReach = with(LocalDensity.current) { TITLE_REACH.toPx() }
     val frame = frameTime(
-        paused = panelMounted || (change.handoff == null && light.state == StartScreenLight.State.IDLE),
+        paused = screen.panelMounted || (change.handoff == null && light.state == StartScreenLight.State.IDLE),
         minimumInterval = 1.0 / 30,
     )
     val currentWave = rememberUpdatedState(wave)
@@ -110,21 +101,19 @@ internal fun TitleAndPlan(
                 setup.plan.chant, change,
                 crossing = { lights.crossing.value }, gather = { lights.gather.value }, pour = { lights.pour.value },
                 Modifier
-                    .onGloballyPositioned { onTitleBottom(it.boundsInRoot().bottom - titleReach) }
+                    .onGloballyPositioned { screen.titleBottom = it.boundsInRoot().bottom - titleReach }
                     // the name's tap reaches 12 dp beyond it, as on iOS
                     .padding(top = (titleTop - TITLE_REACH).coerceAtLeast(0.dp))
                     .settingsAway(away, fromButton = 2)
                     .introLine(intro, IntroLine.TITLE),
-                changeChant = changeChant,
+                changeChant = { screen.changeChant() },
             )
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(
-                    Modifier.settingsAway(countAway, fromButton = 1).introLine(intro, IntroLine.COUNT),
+                    Modifier.settingsAway(screen.countAway, fromButton = 1).introLine(intro, IntroLine.COUNT),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ChantCountChoices(
-                        setup.plan, setup.readiness, controls, lights, wave, countPanel, openCountPanel, onChosenBounds,
-                    )
+                    ChantCountChoices(setup.plan, setup.readiness, controls, screen, lights, wave)
                     Failure(setup.readiness)
                 }
                 Spacer(Modifier.height(Metrics.controlsGap.dp))
@@ -139,12 +128,12 @@ internal fun TitleAndPlan(
             }
         }
         // the thread of light the drops are drawn down, from the title's letters to where they gather
-        titleBottom?.let { bottom ->
+        screen.titleBottom?.let { bottom ->
             Thread(
                 phase = { lights.thread.value },
                 Modifier
                     .align(Alignment.TopCenter)
-                    .offset { IntOffset(0, (bottom - THREAD_RISE.toPx() - originY()).roundToInt()) }
+                    .offset { IntOffset(0, (bottom - THREAD_RISE.toPx() - screen.origin.y).roundToInt()) }
                     .settingsAway(away, fromButton = 2)
                     .introLine(intro, IntroLine.TITLE),
             )
@@ -154,20 +143,19 @@ internal fun TitleAndPlan(
 
 /**
  * Keep both chant layouts ready so revealing a chant only fades its controls in. Only the current chant can edit
- * the plan or position the count panel. Each one's estimate is worked out as `readiness` changes, so it shows once the
- * timings have loaded.
+ * the plan, open the count panel or tell the screen where its chosen count stands (`screen`). Each one's estimate is
+ * worked out as `readiness` changes, so it shows once the timings have loaded.
  */
 @Composable
 private fun ChantCountChoices(
     plan: SessionPlan,
     readiness: Readiness,
     controls: ChantControls,
+    screen: StartScreenState,
     lights: FrameLight,
     wave: ChantChange,
-    countPanel: CountPanel,
-    openCountPanel: () -> Unit,
-    onChosenBounds: (Rect) -> Unit,
 ) {
+    val countPanel = screen.countPanel
     val shivaOpacity = animateFloatAsState(
         if (plan.chant == Chant.SHIVA_SHIVA) 1f else 0f,
         changing(Stage.Setup.numberY, wave), label = "chantControls",
@@ -182,7 +170,7 @@ private fun ChantCountChoices(
             fun opacity() = if (chant == Chant.SHIVA_SHIVA) shivaOpacity.value else 1f - shivaOpacity.value
             var bounds by remember { mutableStateOf(Rect.Zero) }
             LaunchedEffect(selected, bounds) {
-                if (selected && bounds != Rect.Zero) onChosenBounds(bounds)
+                if (selected && bounds != Rect.Zero) screen.chosenBounds = bounds
             }
             Box(
                 Modifier
@@ -197,7 +185,7 @@ private fun ChantCountChoices(
                         words = { if (opacity() > 0f) lights.words.value else unlit },
                         focus = if (countPanel == CountPanel.Closed) ValueWheel.Focus.WHEEL else ValueWheel.Focus.PANEL,
                         enabled = selected,
-                        openCounts = openCountPanel,
+                        openCounts = { screen.openCountPanel() },
                         onChosenBounds = { bounds = it },
                     )
                 }

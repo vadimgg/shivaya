@@ -24,23 +24,13 @@ import app.chant.aumnamahshivaya.ui.components.position
 
 /**
  * The panel's two actions, one quiet line of carved capitals above the footer: remove the chosen count and add one; on
- * the dials, cancel and add (or save a change).
+ * the dials, cancel and add (or save a change). They show while the panel is unfolded, and do what `panel` does.
  */
 @Composable
-internal fun Actions(
-    plan: SessionPlan,
-    draft: CountDraft?,
-    fold: Fold,
-    center: () -> Offset,
-    footerTop: Dp,
-    back: () -> Unit,
-    startAdding: () -> Unit,
-    confirmSetting: () -> Unit,
-    remove: () -> Unit,
-) {
+internal fun Actions(plan: SessionPlan, draft: CountDraft?, panel: CountPanelState, center: () -> Offset, footerTop: Dp) {
     val removing = draft == null
     val saving = draft != null && draft.purpose != CountDraft.Purpose.Adding
-    val showing = fold == Fold.UNFOLDED
+    val showing = panel.fold == Fold.UNFOLDED
     val shown by animateFloatAsState(if (showing) 1f else 0f, CountPanelMotion.buttons(showing), label = "actions")
     val y = with(LocalDensity.current) { (footerTop - Tokens.Layout.CountPanel.actionsAbove.dp).toPx() }
     Row(
@@ -52,13 +42,13 @@ internal fun Actions(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WordButton(
-            if (removing) "REMOVE" else "CANCEL", onClick = if (removing) remove else back,
+            if (removing) "REMOVE" else "CANCEL", onClick = { if (removing) panel.remove() else panel.back() },
             enabled = !removing || plan.canRemoveChoice,
             description = if (removing) "Remove ${plan.target.text}" else "Cancel",
         )
         WordDot()
         WordButton(
-            if (saving) "SAVE" else "ADD", onClick = if (removing) startAdding else confirmSetting,
+            if (saving) "SAVE" else "ADD", onClick = { if (removing) panel.startAdding() else panel.confirmSetting() },
             enabled = draft == null || draft.value in plan.measure.range,
             description = draft?.let { if (saving) "Save ${it.value}" else "Add ${it.value}" } ?: "Add a count",
         )

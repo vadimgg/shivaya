@@ -54,8 +54,9 @@ import app.chant.aumnamahshivaya.ui.components.WordDot
 import app.chant.aumnamahshivaya.ui.components.position
 
 /**
- * Over the sky (iOS: the overlay's TimelineView): while it plays or is paused, the count and its controls at the bottom,
- * and the settling notice. It reads the session's time at its 0.25 s steps (`elapsed`), not at the display's rate.
+ * Over the sky (iOS: the overlay's TimelineView): while it plays or is paused, the count and its controls at the bottom
+ * (shown and hidden through `sessionControls`), and the settling notice. It reads the session's time at its 0.25 s
+ * steps (`elapsed`), not at the display's rate.
  */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -64,15 +65,12 @@ internal fun Overlay(
     phase: Phase,
     elapsed: State<Double>,
     controls: ChantControls,
+    sessionControls: SessionControlsState,
     mode: Mode,
     animated: Boolean,
-    controlsShown: Boolean,
     transport: Transition<Playback>,
     width: Dp,
     height: Dp,
-    showControls: () -> Unit,
-    hideControls: () -> Unit,
-    tap: () -> Unit,
 ) {
     val ink = LocalInk.current
     val density = LocalDensity.current
@@ -99,9 +97,9 @@ internal fun Overlay(
                             with(density) { Offset(width.toPx() / 2, Stage.y(Metrics.pausedTitleY, height).toPx()) }
                         },
                     )
-                    Paused(run, elapsed, (phase as? Phase.Paused)?.failure, controls, showControls, animated)
+                    Paused(run, elapsed, (phase as? Phase.Paused)?.failure, controls, sessionControls, animated)
                 }
-                Playback.PLAYING -> Playing(run, elapsed, mode, animated, controls, controlsShown, showControls, hideControls, tap)
+                Playback.PLAYING -> Playing(run, elapsed, mode, animated, controls, sessionControls)
             }
         }
     }
@@ -119,8 +117,8 @@ internal fun Overlay(
 /**
  * While it plays: the count and time left stay visible. After a tap, pause in the middle and the choices
  * beneath it: stillness, or in stillness the visuals and dimming. Dimmed, all of it fades nearly away. Hidden, the
- * controls take no taps of their own: a tap where they stand is the screen's (`tap`). Only the count and the time left
- * read the time (`elapsed`).
+ * controls take no taps of their own: a tap where they stand is the screen's (`sessionControls.tap`). Only the count
+ * and the time left read the time (`elapsed`).
  */
 @Composable
 private fun Playing(
@@ -129,18 +127,16 @@ private fun Playing(
     mode: Mode,
     animated: Boolean,
     controls: ChantControls,
-    controlsShown: Boolean,
-    showControls: () -> Unit,
-    hideControls: () -> Unit,
-    tap: () -> Unit,
+    sessionControls: SessionControlsState,
 ) {
+    val controlsShown = sessionControls.isShown
     val still = mode != Mode.VISUALS
     val dimmed by animateFloatAsState(
         if (mode == Mode.DIMMED) Emphasis.dimmedControls.toFloat() else 1f,
         sessionFade(animated, SessionDisplay.dimFade), label = "dimmed",
     )
     val shown by animateFloatAsState(if (controlsShown) 1f else 0f, sessionFade(animated), label = "controls")
-    fun whenShown(action: () -> Unit): () -> Unit = { if (controlsShown) action() else tap() }
+    fun whenShown(action: () -> Unit): () -> Unit = { if (controlsShown) action() else sessionControls.tap() }
 
     Column(Modifier.graphicsLayer { alpha = dimmed }, horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
@@ -166,7 +162,7 @@ private fun Playing(
                         if (still) "VISUALS" else "STILLNESS",
                         whenShown {
                             controls.choose(if (still) Mode.VISUALS else Mode.STILLNESS)
-                            showControls()
+                            sessionControls.show()
                         },
                     )
                     if (still) {
@@ -175,7 +171,7 @@ private fun Playing(
                             "DIM",
                             whenShown {
                                 controls.choose(Mode.DIMMED)
-                                hideControls()
+                                sessionControls.hide()
                             },
                         )
                     }
@@ -218,7 +214,7 @@ private fun Paused(
     elapsed: State<Double>,
     failure: PlaybackFailure?,
     controls: ChantControls,
-    showControls: () -> Unit,
+    sessionControls: SessionControlsState,
     animated: Boolean,
 ) {
     val ink = LocalInk.current
@@ -227,7 +223,7 @@ private fun Paused(
             ChantIcon.Symbol.PLAY, Metrics.playSize,
             onClick = {
                 controls.resume(run.id)
-                showControls()
+                sessionControls.show()
             },
         )
         Count(run, elapsed, animated, Modifier.padding(top = Metrics.countTop.dp))

@@ -1,6 +1,7 @@
 package app.chant.aumnamahshivaya.ui.setup
 
 import android.Manifest
+import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -22,16 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -49,17 +46,17 @@ import app.chant.aumnamahshivaya.animation.frameSeconds
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.chant.Playback
 import app.chant.aumnamahshivaya.debug.DebugLaunch
-import app.chant.aumnamahshivaya.graphics.AumTuning
 import app.chant.aumnamahshivaya.graphics.BakedBlizzard
 import app.chant.aumnamahshivaya.graphics.BlizzardPlayback
 import app.chant.aumnamahshivaya.graphics.BlizzardWeather
-import app.chant.aumnamahshivaya.graphics.KailashTuning
 import app.chant.aumnamahshivaya.graphics.KindlePlacement
 import app.chant.aumnamahshivaya.graphics.Skies
+import app.chant.aumnamahshivaya.graphics.rememberAumTuning
+import app.chant.aumnamahshivaya.graphics.rememberKailashTuning
 import app.chant.aumnamahshivaya.graphics.rememberStormAtlas
 import app.chant.aumnamahshivaya.reminders.ChantReminder
-import app.chant.aumnamahshivaya.reminders.ReminderCenter
-import app.chant.aumnamahshivaya.reminders.ReminderStore
+import app.chant.aumnamahshivaya.reminders.PermissionPrompt
+import app.chant.aumnamahshivaya.reminders.ReminderModel
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.session.ChantPreferences.Visuals
@@ -80,7 +77,6 @@ import app.chant.aumnamahshivaya.ui.setup.change.ChantChange
 import app.chant.aumnamahshivaya.ui.setup.change.ChantSwitch
 import app.chant.aumnamahshivaya.ui.setup.counts.CountPanel
 import app.chant.aumnamahshivaya.ui.setup.counts.CountPanelScreen
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -112,6 +108,7 @@ internal typealias Metrics = Tokens.Layout.Setup
 internal fun SetupScreen(
     setup: ChantSession.Phase.Setup,
     controls: ChantControls,
+    reminders: ReminderModel,
     intro: Intro?,
     debugLaunch: DebugLaunch?,
     debugLaunchShown: () -> Unit,
@@ -120,8 +117,8 @@ internal fun SetupScreen(
     val chant = setup.plan.chant
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // Aum's numbers: a bundled file, which must be there (as iOS's AumTuning.current; the service has read it already)
-    val aum = remember { checkNotNull(AumTuning.current(context.assets)) { "aum.json missing, or malformed" } }
+    // Aum's numbers (the service has read them already)
+    val aum = rememberAumTuning()
     /** The change of chant, and the screen's clocks and tones (ChantSwitch). */
     var viewport by remember { mutableStateOf(Size.Zero) }
     val change = remember {
@@ -137,16 +134,15 @@ internal fun SetupScreen(
         val opened = intro?.let { snapshotFlow { it.openedAt }.filterNotNull().first() } ?: return@LaunchedEffect
         if (opened > frameSeconds()) change.openedAt(opened)
     }
-    // Kailash's numbers, for where its gusts' light leaves from (as Aum's, bundled and already read by the service)
-    val kailash = remember { checkNotNull(KailashTuning.current(context.assets)) { "kailash.json missing, or malformed" } }
+    // Kailash's numbers, for where its gusts' light leaves from (as Aum's, already read by the service)
+    val kailash = rememberKailashTuning()
     /** The light passing over the title and controls (StartScreenLight), followed for each of its schedules. */
     val light = remember { StartScreenLight(change, aum.timings, kailash) }
     LaunchedEffect(light.schedule) { light.follow() }
 
-    /** Settings over the start screen: hidden, shown, or closing (its lines still leaving), mounted until they have gone. */
-    var settings by rememberSaveable { mutableStateOf(SettingsOverlay.HIDDEN) }
-    val showsSettings = settings == SettingsOverlay.SHOWN
-    var settingsChant by remember { mutableStateOf(chant) }
+    /** The screen's own state: Settings and the count panel over it, and what its taps do (StartScreenState). */
+    val screen = rememberStartScreenState(change, light, chant)
+    val showsSettings = screen.showsSettings
     var settingsPrepared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Measure the hidden settings once the start screen has had a chance to settle.
@@ -154,54 +150,20 @@ internal fun SetupScreen(
         delay(Tokens.Motion.screenFade.seconds)
         settingsPrepared = true
     }
-
-    // where TalkBack's focus goes back to as Settings closes (iOS: footerFocused)
-    val footerFocus = remember { FocusRequester() }
-
-    /**
-     * Each line animates itself (SettingsMotion); the settings layer stays, closing, until it has gone again. Closing,
-     * TalkBack's focus moves to the footer's link.
-     */
-    fun setSettingsVisible(visible: Boolean) {
-        if (visible) settingsChant = change.chant
-        settings = if (visible) SettingsOverlay.SHOWN else SettingsOverlay.CLOSING
-        if (!visible) footerFocus.requestFocus()
-    }
-    LettingGo(settings) { settings = it }
-
-    /** The count panel over the start screen (CountPanel), mounted until it has closed; kept, as Settings is. */
-    var countPanel by rememberSaveable(stateSaver = CountPanel.Saver) { mutableStateOf<CountPanel>(CountPanel.Closed) }
-    /** Debug: how far (dp) the count panel's reel is held into a swipe (StartScreenDebug); null unless asked. */
-    var debugCountsSwipe by remember { mutableStateOf<Double?>(null) }
-    LettingGo(countPanel) { countPanel = it }
+    val settings = screen.settings
+    LettingGo(settings) { screen.settings = it }
+    val countPanel = screen.countPanel
+    LettingGo(countPanel) { screen.countPanel = it }
 
     /** The daily reminder, read again as the start screen shows and whenever the app comes back to the front. */
-    val reminder = rememberChantReminder()
+    val reminder = rememberChantReminder(reminders)
     LifecycleResumeEffect(reminder) {
         reminder.refresh()
         onPauseOrDispose {}
     }
 
-    /** A tap on the chosen count opens the count panel, unless Settings is open or the chant is changing. */
-    fun openCountPanel() {
-        if (countPanel == CountPanel.Closed && settings != SettingsOverlay.SHOWN && !change.isBusy) {
-            countPanel = CountPanel.Open
-        }
-    }
-
-    /** A tap on the name changes chant (ChantSwitch), unless Settings is open. */
-    fun changeChant() {
-        if (!showsSettings) change.tap()
-    }
-
-    /** The start screen's lines give way to Settings, or to the count panel. */
-    val linesAway = showsSettings || countPanel.isShown
-
-    /** The footer's link: Settings, or Back from Settings or the count panel (from its dials, back to its list). */
-    fun footerLink() {
-        if (countPanel.isShown) countPanel = countPanel.back() else setSettingsVisible(settings != SettingsOverlay.SHOWN)
-    }
-    BackHandler(enabled = linesAway, onBack = ::footerLink)
+    val linesAway = screen.linesAway
+    BackHandler(enabled = linesAway) { screen.footerLink() }
     PlanFeedback(setup.plan)
     ChantFeedback(chant)
     // Debug: the launch's `settings`, `counts…`, `settingsEvery` and `switchEvery` (StartScreenDebug)
@@ -209,14 +171,7 @@ internal fun SetupScreen(
         val launch = debugLaunch?.takeIf { it.forStartScreen } ?: return@LaunchedEffect
         intro?.awaitDone()
         StartScreenDebug(
-            setSettingsVisible = ::setSettingsVisible,
-            showsSettings = { settings == SettingsOverlay.SHOWN },
-            openCountPanel = ::openCountPanel,
-            setCountPanel = { countPanel = it },
-            holdCountsSwipe = { debugCountsSwipe = it },
-            controls = controls,
-            plan = { (controls.phase.value as? ChantSession.Phase.Setup)?.plan ?: setup.plan },
-            changeChant = ::changeChant,
+            screen, controls, plan = { (controls.phase.value as? ChantSession.Phase.Setup)?.plan ?: setup.plan },
         ).followDebugLaunch(launch, debugLaunchShown)
     }
     // Prepare the other painting after the first screen has had a chance to draw.
@@ -255,18 +210,10 @@ internal fun SetupScreen(
         hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off && change.handoff == null && intro?.isDone != false,
     )
 
-    // A line of the start screen giving way (SettingsMotion): 0 is Begin, nearest the button. The count's own line (1)
-    // gives way to Settings only: the count panel takes its count over in place, and its words give way inside it.
-    val away = if (linesAway) SettingsMotion.Way.GOING else SettingsMotion.Way.COMING
-    val countAway = if (showsSettings) SettingsMotion.Way.GOING else SettingsMotion.Way.COMING
+    val away = screen.away
     val bottomInset = Stage.bottomInset()
     val footer = (Metrics.footerHeight + Metrics.footerGap + Metrics.footerBottom).dp + bottomInset
 
-    // where the wheel's chosen count stands, for the count panel to take it over in place
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    var chosenBounds by remember { mutableStateOf(Rect.Zero) }
-    /** The Devanagari's foot on screen (px), for where the drops gather. */
-    var titleBottom by remember { mutableStateOf<Float?>(null) }
     val dripGap = with(LocalDensity.current) { Metrics.dripGap.dp.toPx() }
 
     // the lettering takes the chant's tones, eased to the other's as it changes (iOS: withAnimation on ChantSwitch's tone)
@@ -276,16 +223,15 @@ internal fun SetupScreen(
             Modifier
                 .fillMaxSize()
                 .onSizeChanged { viewport = Size(it.width.toFloat(), it.height.toFloat()) }
-                .onGloballyPositioned { origin = it.positionInRoot() },
+                .onGloballyPositioned { screen.origin = it.positionInRoot() },
         ) {
             val titleTop = Stage.y(Stage.Setup.titleY, maxHeight)
-            val screen = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-            val waveOrigin = waveOrigin(aum, screen)
+            val size = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+            val waveOrigin = waveOrigin(aum, size)
             // the controls' wave, on the screen in dp (as iOS's in points), for how far a landing's light has to travel
             val wave = ChantChange(since = 0.0, size = Size(maxWidth.value, maxHeight.value), origin = waveOrigin, effect = change.effect)
             // The panels sit over a dark veil. Hold the painting there so the UI has the frame budget.
-            val panelMounted = settings != SettingsOverlay.HIDDEN || countPanel != CountPanel.Closed
-            val backdropPlayback = if (panelMounted) Playback.PAUSED else skyPlayback
+            val backdropPlayback = if (screen.panelMounted) Playback.PAUSED else skyPlayback
             change.blizzard?.takeIf { it.clip == BlizzardPlayback.Clip.BAKED }?.let { movie ->
                 val aspect = movie.clip.width.toFloat() / movie.clip.height
                 BakedBlizzard(
@@ -299,9 +245,9 @@ internal fun SetupScreen(
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 },
             ) {
-                Backdrop(change, aum, screen, waveOrigin, backdropPlayback, warmCrown) {
+                Backdrop(change, chant, aum, size, waveOrigin, backdropPlayback, warmCrown) {
                     // where the drop gathers, in the painting's image px: just beneath the title's foot
-                    val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
+                    val y = ((screen.titleBottom ?: (size.height * 0.15f)) + dripGap) / size.height
                     KindlePlacement.imageY(aum, y.toDouble(), Stage.kindleY)
                 }
             }
@@ -314,11 +260,7 @@ internal fun SetupScreen(
             }
 
             TitleAndPlan(
-                setup, controls, change, light, wave, countPanel, ink, intro,
-                titleTop = titleTop, footer = footer, away = away, countAway = countAway, panelMounted = panelMounted,
-                titleBottom = titleBottom, originY = { origin.y },
-                changeChant = ::changeChant, openCountPanel = ::openCountPanel,
-                onTitleBottom = { titleBottom = it }, onChosenBounds = { chosenBounds = it },
+                setup, controls, screen, wave, ink, intro, titleTop = titleTop, footer = footer,
                 // they leave TalkBack while Settings or the count panel shows (each takes the taps)
                 modifier = if (showsSettings || countPanel != CountPanel.Closed) Modifier.clearAndSetSemantics {} else Modifier,
             )
@@ -332,7 +274,7 @@ internal fun SetupScreen(
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color.Black))
             if (settingsPrepared || settings != SettingsOverlay.HIDDEN) {
                 // The precomposed overlay keeps its last palette until it is opened.
-                CompositionLocalProvider(LocalInk provides InkPalette.of(settingsChant)) {
+                CompositionLocalProvider(LocalInk provides InkPalette.of(screen.settingsChant)) {
                     SettingsScreen(
                         setup.plan.lengthOptions, setup.visuals, setup.afterChant,
                         controls, reminder, settings, titleTop = titleTop, footerHeight = footer,
@@ -342,11 +284,11 @@ internal fun SetupScreen(
             // the count panel, its chosen count where the wheel showed it, its name where the chant's stood
             if (countPanel != CountPanel.Closed) {
                 CountPanelScreen(
-                    setup.plan, controls, countPanel, { countPanel = it },
-                    center = { chosenBounds.center - origin },
+                    setup.plan, controls, countPanel, { screen.countPanel = it },
+                    center = { screen.chosenBounds.center - screen.origin },
                     titleTop = titleTop,
                     footerTop = maxHeight - (Metrics.footerHeight + Metrics.footerBottom).dp - bottomInset,
-                    debugSwipe = debugCountsSwipe,
+                    debugSwipe = screen.debugCountsSwipe,
                 )
             }
 
@@ -357,10 +299,10 @@ internal fun SetupScreen(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = Metrics.footerBottom.dp + bottomInset)
                         .introLine(intro, IntroLine.FOOTER)
-                        .focusRequester(footerFocus)
+                        .focusRequester(screen.footerFocus)
                         .focusable(),
                     enabled = linesAway || !change.isBusy,
-                    toggle = ::footerLink,
+                    toggle = { screen.footerLink() },
                 )
             }
         }
@@ -368,33 +310,40 @@ internal fun SetupScreen(
 }
 
 /**
- * The start screen's reminder (iOS: SetupView's `@State reminder`), asking for the permission to notify through the
- * activity when the switch is first turned on.
+ * The start screen's reminder (iOS: SetupView's `@State reminder`), the window's (ReminderModel): the screen shows the
+ * system's prompt to allow notifications when the reminder asks (the first time its switch is turned on, Android 13
+ * and later), and hands the answer back. The prompt's request and answer pass through the model, so a screen made again
+ * while the prompt is open (a dark mode or font size change) gets the answer, and doesn't show the prompt again.
  */
 @Composable
-private fun rememberChantReminder(): ChantReminder {
-    val context = LocalContext.current.applicationContext
+private fun rememberChantReminder(model: ReminderModel): ChantReminder {
     val activity = LocalActivity.current
-    val scope = rememberCoroutineScope()
-    val answer = remember { Channel<Boolean>(Channel.CONFLATED) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { answer.trySend(it) }
-    return remember {
-        // only asked on Android 13 and later: before, the permission is granted with the app
-        val store = ReminderStore.of(context)
-        val center = ReminderCenter(context, store) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@ReminderCenter ChantReminder.Answer.DENIED
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            when {
-                answer.receive() -> ChantReminder.Answer.GRANTED
-                // refused with Back or a tap outside: Android shows the rationale only after a refusal it counts
-                activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity, Manifest.permission.POST_NOTIFICATIONS,
-                ) -> ChantReminder.Answer.DISMISSED
-                else -> ChantReminder.Answer.DENIED
-            }
-        }
-        ChantReminder(center, store, scope)
+    val prompt = model.prompt
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        prompt.answer(notificationAnswer(granted, activity))
     }
+    LaunchedEffect(prompt, launcher) {
+        snapshotFlow { prompt.state }.collect { state ->
+            // only asked on Android 13 and later (the model answers at once before): the permission comes with the app
+            if (state != PermissionPrompt.State.REQUESTED || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                return@collect
+            }
+            prompt.shown()
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    return model.reminder
+}
+
+/** The listener's answer to the prompt to allow notifications, read on the activity showing it as it comes. */
+private fun notificationAnswer(granted: Boolean, activity: Activity?): ChantReminder.Answer = when {
+    granted -> ChantReminder.Answer.GRANTED
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> ChantReminder.Answer.DENIED
+    // refused with Back or a tap outside: Android shows the rationale only after a refusal it counts
+    activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(
+        activity, Manifest.permission.POST_NOTIFICATIONS,
+    ) -> ChantReminder.Answer.DISMISSED
+    else -> ChantReminder.Answer.DENIED
 }
 
 /** A soft tap as the chant changes (iOS: `.sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6))`). */

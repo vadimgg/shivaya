@@ -11,11 +11,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +22,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import app.chant.aumnamahshivaya.ui.components.LightBand
 import app.chant.aumnamahshivaya.ui.components.Reel
-import app.chant.aumnamahshivaya.ui.components.ReelSwipe
 import app.chant.aumnamahshivaya.ui.components.fadingMask
 import app.chant.aumnamahshivaya.ui.components.reelDrag
 import kotlinx.coroutines.delay
@@ -45,13 +42,13 @@ import app.chant.aumnamahshivaya.ui.components.position
 import app.chant.aumnamahshivaya.ui.components.rememberFocusAfter
 import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
 import app.chant.aumnamahshivaya.ui.settings.settingsLine
-import kotlin.math.roundToInt
 
 /**
  * The count panel (iOS: CountPanelView), drawn over the start screen with the chosen count at `center` (in its
  * coordinates), where the wheel showed it, its name at `titleTop`, where the chant's name stood, and its actions above
- * the footer (`footerTop`). SetupScreen owns its state (`panel`, changed through `setPanel`); its choices go to the
- * session (`controls`), which saves them.
+ * the footer (`footerTop`). SetupScreen owns where it stands (`panel`, changed through `setPanel`); the panel's own
+ * state, and what its gestures and actions do, are its CountPanelState's; its choices go to the session (`controls`),
+ * which saves them.
  */
 @Composable
 internal fun CountPanelScreen(
@@ -65,78 +62,15 @@ internal fun CountPanelScreen(
     /** Debug: holds the reel this far (dp) into a swipe, 1.5 s after it opens (StartScreenDebug; iOS: holdDebugSwipe). */
     debugSwipe: Double? = null,
 ) {
-    var fold by remember { mutableStateOf(Fold.FOLDED) }
-    LaunchedEffect(Unit) { fold = Fold.UNFOLDED }
-    LaunchedEffect(panel) { if (panel == CountPanel.Closing) fold = Fold.FOLDED }
-    val swipe = remember { mutableStateOf<ReelSwipe?>(null) }
-    /** Counts added: each brings a pass of light through it. */
-    var added by remember { mutableIntStateOf(0) }
+    val state = rememberCountPanelState(controls, plan, panel, setPanel)
+    val fold = state.fold
+    LaunchedEffect(Unit) { state.unfold() }
+    LaunchedEffect(panel) { if (panel == CountPanel.Closing) state.foldAway() }
     /** The new count on the dials, while one is being set. */
     val draft = (panel as? CountPanel.Setting)?.draft
     val choices = plan.choices
     val chosen = choices.indexOf(plan.target).coerceAtLeast(0)
     val unit = plan.measure.word
-
-    // what the panel does reads the latest panel and plan: its gestures outlive a composition
-    val currentPanel by rememberUpdatedState(panel)
-    val currentPlan by rememberUpdatedState(plan)
-
-    /**
-     * Where the reel stands, in places: the chosen count, or under the finger while it turns (a little past either end,
-     * as it gives).
-     */
-    fun reelPosition(plan: SessionPlan): Double {
-        val choices = plan.choices
-        val current = swipe.value ?: return choices.indexOf(plan.target).coerceAtLeast(0).toDouble()
-        return current.position(Reel.panel).coerceIn(-0.35, choices.lastIndex + 0.35)
-    }
-
-    fun nearest(position: Double, plan: SessionPlan): Target =
-        plan.choices.let { it[position.roundToInt().coerceIn(0, it.lastIndex)] }
-
-    fun back() = setPanel(currentPanel.back())
-
-    fun choose(choice: Target) = controls.selectTarget(choice)
-
-    /** Chooses the count passing the middle as the reel turns, while the panel is open. */
-    fun choosePassing() {
-        if (currentPanel != CountPanel.Open) return
-        val passing = nearest(reelPosition(currentPlan), currentPlan)
-        if (passing != currentPlan.target) choose(passing)
-    }
-
-    /** Dials for a new count begin at the chosen one (the largest, when the loop is chosen). */
-    fun startAdding() {
-        val plan = currentPlan
-        val from = plan.target.count ?: plan.choices.mapNotNull { it.count }.lastOrNull() ?: 1
-        setPanel(CountPanel.Setting(CountDraft(from, plan.measure.places, CountDraft.Purpose.Adding)))
-    }
-
-    /** A tap on the chosen count turns its own digits into dials to change it (the loop has none: it closes). */
-    fun startChanging(choice: Target) {
-        val count = choice.count ?: return back()
-        setPanel(CountPanel.Setting(CountDraft(count, currentPlan.measure.places, CountDraft.Purpose.Changing(count))))
-    }
-
-    fun setDial(dial: Int, digit: Int) {
-        val setting = currentPanel as? CountPanel.Setting ?: return
-        setPanel(CountPanel.Setting(setting.draft.set(dial, digit)))
-    }
-
-    /**
-     * Adds the count set on the dials, or puts it in place of the one being changed, in its order among the others
-     * (choosing it, if it is offered already), and a pass of light goes through it.
-     */
-    fun confirmSetting() {
-        val setting = (currentPanel as? CountPanel.Setting)?.draft ?: return
-        if (setting.value !in currentPlan.measure.range) return
-        when (val purpose = setting.purpose) {
-            CountDraft.Purpose.Adding -> controls.addChoice(setting.value)
-            is CountDraft.Purpose.Changing -> controls.changeChoice(purpose.count, setting.value)
-        }
-        setPanel(CountPanel.Open)
-        added++
-    }
 
     // The counts taken off the list stay a moment, dissolving where they stood.
     val leaving = remember { mutableStateListOf<Target>() }
@@ -151,12 +85,10 @@ internal fun CountPanelScreen(
     LaunchedEffect(debugSwipe) {
         val distance = debugSwipe ?: return@LaunchedEffect
         delay(1_500)
-        if (currentPanel != CountPanel.Open) return@LaunchedEffect
-        swipe.value = (swipe.value ?: ReelSwipe(chosen.toDouble())).copy(distance = distance)
-        choosePassing()
+        state.holdSwipe(distance, from = chosen)
     }
     // the reel's place under the finger is read as the rows are drawn, so a turn composes nothing but its start and end
-    val swiping by remember { derivedStateOf { if (swipe.value != null) Swiping.TURNING else Swiping.RESTING } }
+    val swiping by remember { derivedStateOf { if (state.swipe.value != null) Swiping.TURNING else Swiping.RESTING } }
     // once it has unfolded, TalkBack's focus moves to the chosen count (iOS: its accessibility focus set on appearing);
     // asked at once, TalkBack would put it back on the window's first line as the panel comes in
     val chosenFocus = rememberFocusAfter(Tokens.Motion.CountPanel.unfold, key = Unit)
@@ -167,17 +99,12 @@ internal fun CountPanelScreen(
             // the reel turns under the finger, anywhere on the panel; the count passing the middle is chosen as it does
             // (a tick each), and on letting go it settles on the nearest, carried a little by the swipe's speed
             .reelDrag(
-                Reel.panel, swipe, minimumDistance = 8.dp,
-                start = { if (currentPanel == CountPanel.Open) reelPosition(currentPlan) else null },
-                moved = { choosePassing() },
-                ended = { carried ->
-                    if (currentPanel == CountPanel.Open) choose(nearest(carried, currentPlan))
-                    swipe.value = null
-                },
+                Reel.panel, state.swipe, minimumDistance = 8.dp,
+                start = { state.startTurning() }, moved = { state.choosePassing() }, ended = { state.endTurning(it) },
             ),
     ) {
         // a tap beside the counts steps back: from the dials to the list, from the list away
-        Box(Modifier.fillMaxSize().clearAndSetSemantics {}.onTapGesture { back() })
+        Box(Modifier.fillMaxSize().clearAndSetSemantics {}.onTapGesture { state.back() })
         Heading(plan, controls, draft, fold, unit, titleTop)
         Box(Modifier.fillMaxSize().fadingEdges(footerTop)) {
             for (choice in (choices + removed + leaving).distinct()) {
@@ -185,7 +112,7 @@ internal fun CountPanelScreen(
                 key(choice) {
                     PanelRow(
                         choice,
-                        offset = { if (i >= 0) i - reelPosition(currentPlan) else null },
+                        offset = { if (i >= 0) i - state.reelPosition() else null },
                         rest = if (i >= 0) i - chosen else null,
                         chosen = i == chosen,
                         draft = draft,
@@ -195,19 +122,15 @@ internal fun CountPanelScreen(
                         unit = unit,
                         center = center,
                         focus = if (i == chosen) chosenFocus else null,
-                        onTap = { if (i != chosen) choose(choice) else if (draft == null) startChanging(choice) },
-                        setDial = { dial, digit -> setDial(dial, digit) },
+                        onTap = { if (i != chosen) state.choose(choice) else if (draft == null) state.startChanging(choice) },
+                        setDial = { dial, digit -> state.setDial(dial, digit) },
                         onGone = { leaving.remove(choice) },
                     )
                 }
             }
         }
-        Shine(plan.target.text, added, center)
-        Actions(
-            plan, draft, fold, center, footerTop,
-            back = { back() }, startAdding = { startAdding() }, confirmSetting = { confirmSetting() },
-            remove = { controls.removeChoice() },
-        )
+        Shine(plan.target.text, state.added, center)
+        Actions(plan, draft, state, center, footerTop)
     }
 }
 

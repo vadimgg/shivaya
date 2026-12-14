@@ -1,5 +1,8 @@
 package app.chant.aumnamahshivaya.graphics
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import app.chant.aumnamahshivaya.chant.TuningFile
 import app.chant.aumnamahshivaya.chant.doubles
 import app.chant.aumnamahshivaya.chant.ints
@@ -95,4 +98,15 @@ internal data class KailashTuning(
             }
         }
     }
+}
+
+/**
+ * Kailash's numbers as a screen reads them (iOS: KailashTuning.current, which its screens unwrap): kailash.json is
+ * bundled with the app and read once for it (OpeningModel reads it off the main thread as the window opens), so a screen
+ * finds it read. The start screen can't draw Shiva's gusts without it: missing or malformed, this throws.
+ */
+@Composable
+internal fun rememberKailashTuning(): KailashTuning {
+    val assets = LocalContext.current.assets
+    return remember { checkNotNull(KailashTuning.current(assets)) { "kailash.json missing, or malformed" } }
 }

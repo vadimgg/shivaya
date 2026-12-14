@@ -21,6 +21,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.media3.common.util.UnstableApi
 import app.chant.aumnamahshivaya.debug.DebugLaunch
+import app.chant.aumnamahshivaya.reminders.ReminderModel
 import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.theme.DesignScale
 import app.chant.aumnamahshivaya.ui.opening.Opening
@@ -40,6 +41,9 @@ class MainActivity : ComponentActivity() {
     /** The window's intro, kept across its recreations (Opening, Intro). */
     private val opening: OpeningModel by viewModels()
 
+    /** The daily reminder, kept across the window's recreations, so an answer to its prompt isn't lost (ReminderModel). */
+    private val reminders: ReminderModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // a window opened afresh plays the intro; one made again keeps the intro it was playing, if any
         val intro = opening.intro ?: if (savedInstanceState == null) opening.open() else null
@@ -51,7 +55,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // laid out on the iPhone's width, scaled to the window (DesignScale)
             DesignScale {
-                RootScreen(binding.binder, intro, screensLaunch) {
+                RootScreen(binding.binder, reminders, intro, screensLaunch) {
                     screensLaunch = screensLaunch?.followedByStartScreen()
                 }
             }
