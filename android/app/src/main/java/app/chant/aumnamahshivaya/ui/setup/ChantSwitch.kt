@@ -160,8 +160,8 @@ internal class ChantSwitch(
     }
 
     /**
-     * The app's splash hands over to this screen at `at` (frameSeconds), its own picture of Aum's rim having glided onto
-     * the screen's (Opening): the rim is then fully risen, and its drops follow from there, as after its own rise.
+     * The app's intro gives way to this screen at `at` (frameSeconds), its picture of Aum's rim having glided onto the
+     * screen's (Intro): the rim is then fully risen, and its drops follow from there, as after its own rise.
      */
     fun openedAt(at: Double) {
         // TODO: [numbers] Reading the rise from KindleLight here is the right direction (ui.setup → graphics), but the

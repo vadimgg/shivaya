@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
@@ -109,10 +110,14 @@ import app.chant.aumnamahshivaya.ui.components.LettingGo
 import app.chant.aumnamahshivaya.ui.settings.SettingsMotion
 import app.chant.aumnamahshivaya.ui.settings.SettingsOverlay
 import app.chant.aumnamahshivaya.ui.settings.SettingsScreen
+import app.chant.aumnamahshivaya.ui.opening.Intro
+import app.chant.aumnamahshivaya.ui.opening.IntroLine
 import app.chant.aumnamahshivaya.ui.settings.dissolve
 import app.chant.aumnamahshivaya.ui.settings.settingsAway
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 private typealias Metrics = Tokens.Layout.Setup
@@ -130,13 +135,17 @@ private typealias Metrics = Tokens.Layout.Setup
  * A tap on the name changes chant (ChantSwitch): from Aum, its drop falls and its impact opens Shiva's picture from the
  * crown; from Shiva, the snow crosses Kailash and the golden rim emerges beneath it. The name dissolves as the new one
  * gathers, the controls cross over as the wave reaches them, and the tones ease to the new chant's.
+ *
+ * As the app opens, the window's intro plays over it (`intro`, Intro): until it leaves, the screen's sky is unseen and
+ * its lines away; then its lines come in one after another and its sky shows, its rim fully risen as the intro's
+ * picture gives way to it. The work that would compete with the intro (Settings measured ahead, the other painting
+ * prepared, the debug launch followed) waits for it to end.
  */
 @Composable
 internal fun SetupScreen(
     setup: ChantSession.Phase.Setup,
     controls: ChantControls,
-    opening: Double?,
-    openingTaken: () -> Unit,
+    intro: Intro?,
     debugLaunch: DebugLaunch?,
     debugLaunchShown: () -> Unit,
     skyPlayback: Playback,
@@ -152,12 +161,11 @@ internal fun SetupScreen(
         change.appeared()
         onDispose { change.disappeared() }
     }
-    // the app opening onto this screen: the splash's rim becomes the screen's (Opening), taken once, by the first start
-    // screen, however late it comes; one composed after the splash has gone lets its rim rise on its own
-    LaunchedEffect(change, opening) {
-        if (opening == null) return@LaunchedEffect
-        openingTaken()
-        if (opening > frameSeconds()) change.openedAt(opening)
+    // the app opening onto this screen: its rim fully risen as the intro gives way to it, its first drop following
+    // (read once the intro knows when; a start screen composed after the intro has gone lets its rim rise on its own)
+    LaunchedEffect(change, intro) {
+        val opened = intro?.let { snapshotFlow { it.openedAt }.filterNotNull().first() } ?: return@LaunchedEffect
+        if (opened > frameSeconds()) change.openedAt(opened)
     }
     // Kailash's numbers, for where its gusts' light leaves from (as Aum's, bundled and already read by the service)
     val kailash = remember { checkNotNull(KailashTuning.current(context.assets)) { "kailash.json missing, or malformed" } }
@@ -171,6 +179,7 @@ internal fun SetupScreen(
     var settingsPrepared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Measure the hidden settings once the start screen has had a chance to settle.
+        intro?.awaitDone()
         delay((Tokens.Motion.screenFade * 1_000).toLong())
         settingsPrepared = true
     }
@@ -226,6 +235,7 @@ internal fun SetupScreen(
     // Debug: the launch's `settings`, `counts…`, `settingsEvery` and `switchEvery` (StartScreenDebug)
     LaunchedEffect(debugLaunch) {
         val launch = debugLaunch?.takeIf { it.forStartScreen } ?: return@LaunchedEffect
+        intro?.awaitDone()
         StartScreenDebug(
             setSettingsVisible = ::setSettingsVisible,
             showsSettings = { settings == SettingsOverlay.SHOWN },
@@ -239,6 +249,7 @@ internal fun SetupScreen(
     }
     // Prepare the other painting after the first screen has had a chance to draw.
     LaunchedEffect(change) {
+        intro?.awaitDone()
         delay(1_000)
         if (controls.phase.value !is ChantSession.Phase.Setup) return@LaunchedEffect
         when (change.chant) {
@@ -262,18 +273,23 @@ internal fun SetupScreen(
         when (chant) {
             Chant.AUM_NAMAH_SHIVAYA -> {
                 // Prime the transparent surface and bloom targets once, ahead of the first drop.
+                intro?.awaitDone()
                 delay(1_000)
                 if (controls.phase.value is ChantSession.Phase.Setup) warmCrown = true
             }
             Chant.SHIVA_SHIVA -> {
                 // Prepare the reverse direction after the crown reveal, away from its first frame.
+                intro?.awaitDone()
                 delay(250)
                 if (controls.phase.value is ChantSession.Phase.Setup) change.prepareSnow()
             }
         }
     }
-    // Shiva's storm, held while its start screen shows so its session begins with it (StormAtlasStore)
-    rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off && !change.isActive)
+    // Shiva's storm, held while its start screen shows so its session begins with it (StormAtlasStore), once the intro
+    // has gone (its textures' uploads would compete with it)
+    rememberStormAtlas(
+        hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off && !change.isActive && intro?.isDone != false,
+    )
 
     // A line of the start screen giving way (SettingsMotion): 0 is Begin, nearest the button. The count's own line (1)
     // gives way to Settings only: the count panel takes its count over in place, and its words give way inside it.
@@ -301,10 +317,18 @@ internal fun SetupScreen(
             // The panels sit over a dark veil. Hold the painting there so the UI has the frame budget.
             val panelMounted = settings != SettingsOverlay.HIDDEN || countPanel != CountPanel.Closed
             val backdropPlayback = if (panelMounted) Playback.PAUSED else skyPlayback
-            Backdrop(change, aum, screen, waveOrigin, backdropPlayback, warmCrown) {
-                // where the drop gathers, in the painting's image px: just beneath the title's foot
-                val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
-                KindleRenderer.imageY(aum, y.toDouble(), Stage.kindleY)
+            // unseen while the intro plays over it, then the live rim taking over from the intro's picture
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = intro?.skyShown() ?: 1f
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
+            ) {
+                Backdrop(change, aum, screen, waveOrigin, backdropPlayback, warmCrown) {
+                    // where the drop gathers, in the painting's image px: just beneath the title's foot
+                    val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
+                    KindleRenderer.imageY(aum, y.toDouble(), Stage.kindleY)
+                }
             }
             change.blizzard?.let { blizzard ->
                 Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
@@ -315,7 +339,7 @@ internal fun SetupScreen(
             }
 
             TitleAndPlan(
-                setup, controls, change, light, wave, countPanel, ink,
+                setup, controls, change, light, wave, countPanel, ink, intro,
                 titleTop = titleTop, footer = footer, away = away, countAway = countAway, panelMounted = panelMounted,
                 titleBottom = titleBottom, originY = { origin.y },
                 changeChant = ::changeChant, openCountPanel = ::openCountPanel,
@@ -351,6 +375,7 @@ internal fun SetupScreen(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = Metrics.footerBottom.dp + bottomInset)
+                        .introLine(intro, IntroLine.FOOTER)
                         .focusRequester(footerFocus)
                         .focusable(),
                     enabled = linesAway || !change.isActive,
@@ -407,6 +432,7 @@ private fun TitleAndPlan(
     wave: ChantChange,
     countPanel: CountPanel,
     ink: State<InkPalette>,
+    intro: Intro?,
     titleTop: Dp,
     footer: Dp,
     away: SettingsMotion.Way,
@@ -442,11 +468,15 @@ private fun TitleAndPlan(
                     .onGloballyPositioned { onTitleBottom(it.boundsInRoot().bottom - titleReach) }
                     // the name's tap reaches 12 dp beyond it, as on iOS
                     .padding(top = (titleTop - TITLE_REACH).coerceAtLeast(0.dp))
-                    .settingsAway(away, fromButton = 2),
+                    .settingsAway(away, fromButton = 2)
+                    .introLine(intro, IntroLine.TITLE),
                 changeChant = changeChant,
             )
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(Modifier.settingsAway(countAway, fromButton = 1), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.settingsAway(countAway, fromButton = 1).introLine(intro, IntroLine.COUNT),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     // the count's controls cross over in the wave's light as it reaches them, each in its own tones
                     AnimatedContent(
                         targetState = setup.plan,
@@ -476,7 +506,7 @@ private fun TitleAndPlan(
                         lit = { lights.begin.value },
                         enabled = setup.readiness is Readiness.Ready && !change.beginBlocked,
                         onClick = { if (!change.beginBlocked) controls.begin() },
-                        Modifier.settingsAway(away, fromButton = 0),
+                        Modifier.settingsAway(away, fromButton = 0).introLine(intro, IntroLine.BEGIN),
                     )
                 }
             }
@@ -488,7 +518,8 @@ private fun TitleAndPlan(
                 Modifier
                     .align(Alignment.TopCenter)
                     .offset { IntOffset(0, (bottom - THREAD_RISE.toPx() - originY()).roundToInt()) }
-                    .settingsAway(away, fromButton = 2),
+                    .settingsAway(away, fromButton = 2)
+                    .introLine(intro, IntroLine.TITLE),
             )
         }
     }
@@ -601,6 +632,10 @@ private fun changing(atY: Double, wave: ChantChange): FiniteAnimationSpec<Float>
     val offset = wave.arrival(atY) - wave.effect.titleDelay
     return easeInOut(1.1 * pace, delay = maxOf(offset - 0.3 * pace, 0.0))
 }
+
+/** A start screen's line coming in after the intro (IntroLine), away until it leaves. */
+private fun Modifier.introLine(intro: Intro?, line: IntroLine): Modifier =
+    if (intro == null) this else dissolve({ intro.lineAway(line) }, rise = line.rise, spread = line.spread, blur = line.blur)
 
 /** How far the name's tap reaches beyond its letters (iOS: its content shape, inset by -12 pt). */
 private val TITLE_REACH = 12.dp

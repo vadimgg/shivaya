@@ -18,6 +18,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -37,6 +38,8 @@ import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.Tokens
 import app.chant.aumnamahshivaya.ui.closing.ClosingScreen
 import app.chant.aumnamahshivaya.ui.components.PlainButton
+import app.chant.aumnamahshivaya.ui.opening.Intro
+import app.chant.aumnamahshivaya.ui.opening.IntroOverlay
 import app.chant.aumnamahshivaya.ui.session.SessionScreen
 import app.chant.aumnamahshivaya.ui.setup.SetupScreen
 import kotlinx.coroutines.delay
@@ -48,50 +51,68 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * The three screens, cross-fading slowly into one another (the start, the session, the end), each drawing its own sky,
  * as iOS's RootView, each pressed control dimming as iOS's plain buttons do (PlainButton). It reads the session's phase as state, and while a session runs its clock for the session's
  * overlay, at 0.25 s steps (`elapsed`).
- * `opening` is when the app's splash, gliding its rim onto Aum's start screen's, will have gone (Opening), until the
- * start screen takes it (`openingTaken`).
+ * `intro` is the window's intro (Intro), drawn over the screens until it has opened onto them; the start screen holds
+ * its sky and lines for it.
  * Debug: `debugLaunch` reaches the start screen, which calls `debugLaunchShown` once it has followed it, and each
  * session's screen.
  */
 @Composable
 internal fun RootScreen(
     controls: ChantControls?,
-    opening: Double?,
-    openingTaken: () -> Unit,
+    intro: Intro?,
     debugLaunch: DebugLaunch?,
     debugLaunchShown: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (controls == null) return@Box
-        val phase by controls.phase.collectAsStateWithLifecycle()
-        val elapsed = rememberElapsed(controls)
-        KeepScreenOn(phase is Phase.Live)
+        if (controls != null) Screens(controls, intro, debugLaunch, debugLaunchShown)
+        if (intro != null && !intro.isDone) {
+            val current by rememberUpdatedState(controls)
+            IntroOverlay(intro, screen = { current?.let { introScreen(it.phase.value) } })
+        }
+    }
+}
 
-        AnimatedContent(
-            targetState = phase,
-            transitionSpec = {
-                if (initialState.visualsOff || targetState.visualsOff) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    fadeIn(screenFade) togetherWith fadeOut(screenFade)
-                }
-            },
-            contentKey = { it.screenKind },
-            label = "screen",
-        ) { shown ->
-            CompositionLocalProvider(LocalInk provides InkPalette.of(shown.chant), LocalIndication provides PlainButton) {
-                when (shown) {
-                    is Phase.Setup -> SetupScreen(
-                        shown, controls, opening, openingTaken, debugLaunch, debugLaunchShown,
-                        skyPlayback = if (phase is Phase.Setup) Playback.PLAYING else Playback.PAUSED,
-                    )
-                    is Phase.Closing -> ClosingScreen(shown.result, controls)
-                    is Phase.Live -> SessionScreen(shown.run, shown, elapsed, controls, debugLaunch)
-                }
+/** The screens, once the service is connected. */
+@Composable
+private fun Screens(
+    controls: ChantControls,
+    intro: Intro?,
+    debugLaunch: DebugLaunch?,
+    debugLaunchShown: () -> Unit,
+) {
+    val phase by controls.phase.collectAsStateWithLifecycle()
+    val elapsed = rememberElapsed(controls)
+    KeepScreenOn(phase is Phase.Live)
+
+    AnimatedContent(
+        targetState = phase,
+        transitionSpec = {
+            if (initialState.visualsOff || targetState.visualsOff) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                fadeIn(screenFade) togetherWith fadeOut(screenFade)
+            }
+        },
+        contentKey = { it.screenKind },
+        label = "screen",
+    ) { shown ->
+        CompositionLocalProvider(LocalInk provides InkPalette.of(shown.chant), LocalIndication provides PlainButton) {
+            when (shown) {
+                is Phase.Setup -> SetupScreen(
+                    shown, controls, intro, debugLaunch, debugLaunchShown,
+                    // still while the intro plays over it (its first frame is still drawn: the intro waits for it)
+                    skyPlayback = if (phase is Phase.Setup && intro?.holdsSky != true) Playback.PLAYING else Playback.PAUSED,
+                )
+                is Phase.Closing -> ClosingScreen(shown.result, controls)
+                is Phase.Live -> SessionScreen(shown.run, shown, elapsed, controls, debugLaunch)
             }
         }
     }
 }
+
+/** The screen beneath the intro as it leaves: a start screen of its chant, or another. */
+private fun introScreen(phase: Phase): Intro.Screen =
+    if (phase is Phase.Setup) Intro.Screen.Start(phase.plan.chant) else Intro.Screen.Other
 
 /** The screens' cross-fade (iOS: easeInOut over Tokens.Motion.screenFade). */
 private val screenFade = easeInOut<Float>(Tokens.Motion.screenFade)

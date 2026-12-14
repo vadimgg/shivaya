@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Android opens with an intro: the splash's golden rim comes alive in the app's own window, breathes if the start screen is still loading, then glides onto the start screen's rim as the title, count, Begin and Settings come in one after another. A quick start plays it in about two seconds; reopening a running app glides at once, and "Remove animations" crossfades.
+
 ## [0.1.0-beta.5] — 2026-12-14
 
 Smoother Android transitions between Aum Namah Shivaya and Shiva Shiva.
