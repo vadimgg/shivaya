@@ -318,7 +318,9 @@ private fun PanelRow(
     LaunchedEffect(setDraft) { if (setDraft != null) lastDraft = setDraft }
     // taken off (1) or in place (0)
     val presence = remember { Animatable(if (entering) 1f else 0f) }
-    val gone = offset == null
+    // off the list it has no place at rest (`offset` is a function, never null itself): left in place, a count changed
+    // or taken off stayed drawn over the one put in its place, "11" changed to "1" showing as "111"
+    val gone = rest == null
     LaunchedEffect(gone) {
         presence.animateTo(if (gone) 1f else 0f, CountPanelMotion.glide())
         if (gone) onGone()
