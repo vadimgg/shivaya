@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Android no longer crashes when a sky fails to draw a frame: it drops that frame and, after a few failures in a row, stops drawing that sky, as it already did for other failures.
+- On Android, turning on the daily reminder while dark mode or the font size changes no longer loses the answer to the notification permission prompt.
+
 ## [0.1.0-beta.6] — 2026-12-14
 
 Android opens with an intro, keeps the iPhone's proportions on every screen, and switches chants more smoothly.
