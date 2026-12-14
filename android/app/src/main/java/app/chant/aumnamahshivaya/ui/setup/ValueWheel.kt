@@ -61,6 +61,7 @@ internal fun <Value> ValueWheel(
     modifier: Modifier = Modifier,
     lit: () -> Lit = { Lit() },
     focus: ValueWheel.Focus = ValueWheel.Focus.WHEEL,
+    enabled: Boolean = true,
     onTapChosen: () -> Unit = {},
     onChosenBounds: (Rect) -> Unit = {},
 ) {
@@ -93,21 +94,24 @@ internal fun <Value> ValueWheel(
         modifier
             .fillMaxWidth()
             .height(Tokens.Layout.Setup.wheelHeight.dp)
-            .reelDrag(
-                reel, swipe, minimumDistance = 6.dp, orientation = Orientation.Horizontal,
-                start = { position.value.toDouble() },
-                moved = { scope.launch { position.snapTo(it.toFloat()) } },
-                ended = { carried ->
-                    swipe.value = null
-                    // at most 3 places a fling
-                    choose(carried.roundToInt().coerceIn(currentIndex - 3, currentIndex + 3))
-                },
+            .then(
+                if (enabled) Modifier.reelDrag(
+                    reel, swipe, minimumDistance = 6.dp, orientation = Orientation.Horizontal,
+                    start = { position.value.toDouble() },
+                    moved = { scope.launch { position.snapTo(it.toFloat()) } },
+                    ended = { carried ->
+                        swipe.value = null
+                        // at most 3 places a fling
+                        choose(carried.roundToInt().coerceIn(currentIndex - 3, currentIndex + 3))
+                    },
+                ) else Modifier,
             )
             .outsetVertically(GLOW_ROOM)
             .fadingSideways()
             // adjustable, as iOS's (VoiceOver's swipe up and down): a slider over its places, TalkBack's adjust gestures and
             // the volume keys stepping it, read by its value's own words
             .clearAndSetSemantics {
+                if (!enabled) return@clearAndSetSemantics
                 contentDescription = accessibilityName
                 stateDescription = label(values[index])
                 progressBarRangeInfo = ProgressBarRangeInfo(
@@ -135,7 +139,11 @@ internal fun <Value> ValueWheel(
                         alpha = shown * reel.opacity(offset).toFloat()
                         translationX = reel.position(offset).dp.toPx()
                     }
-                    .onTapGesture { if (i == currentIndex) currentTapChosen() else choose(i) },
+                    .then(
+                        if (enabled) Modifier.onTapGesture {
+                            if (i == currentIndex) currentTapChosen() else choose(i)
+                        } else Modifier,
+                    ),
                 lit = lit,
                 near = { near },
             )

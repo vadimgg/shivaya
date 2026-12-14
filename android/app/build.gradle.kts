@@ -95,7 +95,7 @@ val playbackAssets = tasks.register<StageChantAssets>("stageChantAssets") {
         "kailash-halo.png", "kailash-shiva2.png", "kailash-shiva3.png", "kailash-snow-ridges.png", "kailash-storm.png",
         "kailash-storm-chroma.png",
         // the chant change's snow, its alpha beside its colour (BlizzardPlayback; tools/blizzard_android.py)
-        "kailash-blizzard.mp4",
+        "kailash-blizzard.mp4", "kailash-blizzard-baked.mp4",
     )
     recordings.from(names.map { rootProject.layout.projectDirectory.file("../shared/chant-assets/$it") })
     // the fonts' licences travel with them, as iOS bundles them

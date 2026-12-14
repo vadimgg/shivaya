@@ -102,7 +102,11 @@ internal class SkyView(
 
     /** The sky's buffer can be smaller than its view when the view contains artwork alone. */
     enum class Resolution(val scale: Float, val maxHeight: Int = Int.MAX_VALUE) {
-        NATIVE(1f), ARTWORK(2f / 3f), ARTWORK_1080(2f / 3f, maxHeight = 1080),
+        NATIVE(1f),
+        ARTWORK(2f / 3f),
+        ARTWORK_1080(2f / 3f, maxHeight = 1080),
+        ARTWORK_900(2f / 3f, maxHeight = 900),
+        ARTWORK_720(2f / 3f, maxHeight = 720),
     }
 
     /** Whether the app is in front, as iOS's AppActivity follows it. */

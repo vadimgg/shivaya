@@ -76,7 +76,6 @@ import app.chant.aumnamahshivaya.session.ChantControls
 import app.chant.aumnamahshivaya.session.ChantPreferences.AfterChant
 import app.chant.aumnamahshivaya.session.ChantPreferences.LengthOptions
 import app.chant.aumnamahshivaya.session.ChantPreferences.Visuals
-import app.chant.aumnamahshivaya.session.ChantSession
 import app.chant.aumnamahshivaya.theme.InkText
 import app.chant.aumnamahshivaya.theme.LocalInk
 import app.chant.aumnamahshivaya.theme.Tokens
@@ -118,11 +117,13 @@ private enum class Line { NAME, SESSION, LENGTH, VISUALS, TIMER, REMINDER, DAILY
 /**
  * The settings layer (iOS: SettingsView) shares the start screen's title line, palette, and artwork. Its rows read as
  * plain sentences (Cormorant Medium); Cinzel's capitals are kept for the screen's name and the section names. Its
- * choices go to the session (`controls`), which saves them; `setup` shows them back.
+ * choices go to the session (`controls`), which saves them.
  */
 @Composable
 internal fun SettingsScreen(
-    setup: ChantSession.Phase.Setup,
+    lengthOptions: LengthOptions,
+    visuals: Visuals,
+    afterChant: AfterChant,
     controls: ChantControls,
     reminder: ChantReminder,
     /** Its lines come and go one after another (SettingsMotion). */
@@ -145,7 +146,7 @@ internal fun SettingsScreen(
     val scroll = rememberScrollState()
     LaunchedEffect(overlay) { if (overlay == SettingsOverlay.HIDDEN) scroll.scrollTo(0) }
     // a tick as the visuals change, as iOS's `.sensoryFeedback(.selection, trigger: preferences.visuals)`
-    SensoryFeedback(setup.visuals, Feedback.SELECTION)
+    SensoryFeedback(visuals, Feedback.SELECTION)
     /** The menu whose choices are open, if one is (iOS: menu). */
     var menu by remember { mutableStateOf<Menu?>(null) }
     var timeEditor by remember { mutableStateOf(TimeEditor.CLOSED) }
@@ -193,19 +194,19 @@ internal fun SettingsScreen(
                 Group("Session", Line.SESSION, way) {
                     MenuRow(
                         "Length", Menu.LENGTH, menu, { menu = it },
-                        LengthOptions.entries, setup.plan.lengthOptions, { it.title }, taps, area,
+                        LengthOptions.entries, lengthOptions, { it.title }, taps, area,
                         Modifier.settingsLine(way, Line.LENGTH.ordinal),
                         choose = controls::selectLengthOptions,
                     )
                     MenuRow(
                         "Visuals", Menu.VISUALS, menu, { menu = it },
-                        visualsChoices(setup.visuals), setup.visuals, { it.title }, taps, area,
+                        visualsChoices(visuals), visuals, { it.title }, taps, area,
                         Modifier.settingsLine(way, Line.VISUALS.ordinal),
-                        caption = visualsCaption(setup.visuals),
+                        caption = visualsCaption(visuals),
                         choose = controls::selectVisuals,
                     )
                     SwitchRow(
-                        "Meditation timer", setup.afterChant == AfterChant.MEDITATION_TIMER, taps,
+                        "Meditation timer", afterChant == AfterChant.MEDITATION_TIMER, taps,
                         Modifier.settingsLine(way, Line.TIMER.ordinal),
                         caption = "Counts up after the chant ends.",
                         toggle = { controls.selectAfterChant(if (it) AfterChant.MEDITATION_TIMER else AfterChant.SHANTI) },

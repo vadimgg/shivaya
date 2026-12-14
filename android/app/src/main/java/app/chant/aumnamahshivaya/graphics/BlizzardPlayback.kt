@@ -13,15 +13,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -43,13 +47,16 @@ import kotlin.math.sin
 import app.chant.aumnamahshivaya.theme.Color as TokenColor
 
 /**
- * Plays only the weather. The two live chant backdrops stay underneath the transparent movie (iOS: BlizzardPlayback).
- * A muted ExoPlayer decodes kailash-blizzard.mp4 (its alpha beside its colour: tools/blizzard_android.py) into a
- * SurfaceTexture on the skies' GL context, whose frames BlizzardOverlay draws. Made and used on the main thread; it
- * holds its first frame ready while idle, and goes with `release` when the start screen does.
+ * A muted player for the chant switch. The baked portrait clip goes straight to its view. The snow-only clip
+ * keeps the live backdrops for wider windows, with its alpha decoded alongside the colour on the GL context.
  */
-@OptIn(UnstableApi::class)            // the decoders' order (MediaCodecSelector)
-internal class BlizzardPlayback private constructor(context: Context) {
+@OptIn(UnstableApi::class)
+internal class BlizzardPlayback private constructor(context: Context, val clip: Clip) {
+    enum class Clip(val asset: String, val width: Int, val height: Int) {
+        BAKED("kailash-blizzard-baked.mp4", 720, 1280),
+        SNOW_ONLY("kailash-blizzard.mp4", 1108, 1206),
+    }
+
     /** The movie's frames as a GL texture (GL_TEXTURE_EXTERNAL_OES), made and used on the skies' GL thread only. */
     class Frames(val texture: Int, val surfaceTexture: SurfaceTexture) {
         /** SurfaceTexture's transform: the frame's coordinates to the texture's. */
@@ -93,13 +100,19 @@ internal class BlizzardPlayback private constructor(context: Context) {
 
     private var state = State.IDLE
     private var surface: Surface? = null
+    var hasBakedFrame by mutableStateOf(false)
+        private set
 
-    private val player: ExoPlayer = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setMediaCodecSelector(decoders))
+    private val player: ExoPlayer = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setMediaCodecSelector(decoders(clip)))
         .build().apply {
         volume = 0f
         repeatMode = Player.REPEAT_MODE_OFF
         playWhenReady = false
-        setMediaItem(MediaItem.fromUri("asset:///$MOVIE"))
+        setMediaItem(MediaItem.fromUri("asset:///${clip.asset}"))
+        if (clip == Clip.BAKED) addListener(object : Player.Listener {
+            override fun onRenderedFirstFrame() { hasBakedFrame = true }
+            override fun onPlayerError(error: PlaybackException) { hasBakedFrame = false }
+        })
     }
 
     /** The texture the decoder draws into, once the GL thread has made it (null before, or with no GL context). */
@@ -133,19 +146,34 @@ internal class BlizzardPlayback private constructor(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     init {
-        // the texture first, on the GL thread; then the player decodes into it, priming its first frame
-        scope.launch {
+        if (clip == Clip.SNOW_ONLY) scope.launch {
             val made = SkyContext.call(undo = { made -> made?.release() }) {
                 SkyContext.externalTexture()?.let { Frames(it, SurfaceTexture(it)) }
             }
             if (made == null) {
-                Log.w(TAG, "No GL context: the blizzard isn't drawn")
+                Log.w(TAG, "No GL context for the snow overlay")
                 return@launch
             }
             frames = made
-            surface = Surface(made.surfaceTexture).also(player::setVideoSurface)
-            player.prepare()
+            attachSurface(Surface(made.surfaceTexture))
         }
+    }
+
+    fun attachSurface(output: Surface) {
+        if (state == State.RELEASED) return
+        detachSurface()
+        surface = output
+        player.setVideoSurface(output)
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+    }
+
+    fun detachSurface(output: Surface? = surface) {
+        if (output == null || output != surface) return
+        player.clearVideoSurface(output)
+        // The snow-only path owns its Surface wrapper. Compose owns the separate video surface.
+        if (clip == Clip.SNOW_ONLY) output.release()
+        surface = null
+        hasBakedFrame = false
     }
 
     /** Seconds into the movie. */
@@ -200,31 +228,23 @@ internal class BlizzardPlayback private constructor(context: Context) {
         if (state == State.RELEASED) return
         state = State.RELEASED
         scope.cancel()
+        detachSurface()
         player.release()
-        surface?.release()
-        surface = null
         frames?.let { SkyContext.run(it::release) }
         frames = null
     }
 
     companion object {
         private const val TAG = "Blizzard"
-        private const val MOVIE = "kailash-blizzard.mp4"
-
-        /** The movie's size (both halves, px) and frame rate, as tools/blizzard_android.py writes it. */
-        private const val MOVIE_WIDTH = 1108
-        private const val MOVIE_HEIGHT = 1206
         private const val MOVIE_RATE = 30.0
 
-        /**
-         * The decoders that say they can play the movie's size at its rate first, the rest after, each group in the
-         * system's order. The snow needs alpha and color in one packed video, wider than either image alone.
-         */
-        private val decoders = MediaCodecSelector { mimeType, secure, tunneling ->
+        /** Prefer decoders that support the selected clip at its size and frame rate. */
+        private fun decoders(clip: Clip) = MediaCodecSelector { mimeType, secure, tunneling ->
             val all = MediaCodecUtil.getDecoderInfos(mimeType, secure, tunneling)
             val (able, rest) = all.partition {
                 // Goldfish reports support for the packed frame, then rejects its H.264 setup data.
-                it.name != "c2.goldfish.h264.decoder" && it.isVideoSizeAndRateSupportedV21(MOVIE_WIDTH, MOVIE_HEIGHT, MOVIE_RATE)
+                (clip == Clip.BAKED || it.name != "c2.goldfish.h264.decoder") &&
+                    it.isVideoSizeAndRateSupportedV21(clip.width, clip.height, MOVIE_RATE)
             }
             able + rest
         }
@@ -232,13 +252,15 @@ internal class BlizzardPlayback private constructor(context: Context) {
         /** How long the movie's clock may stand still before waiting gives up (ns). */
         private const val STALL = 2_000_000_000L
 
-        /** The snow's player, or null if the movie isn't in the assets (as iOS's init?). */
-        fun create(context: Context): BlizzardPlayback? {
-            if (!context.assets.has(MOVIE)) {
-                Log.w(TAG, "$MOVIE missing: the change of chant doesn't snow")
+        fun create(context: Context, viewport: Size): BlizzardPlayback? {
+            val baked = Clip.BAKED
+            val fits = viewport.width > 0 && viewport.height > 0 && viewport.width / viewport.height <= baked.width.toFloat() / baked.height
+            val clip = if (fits && context.assets.has(baked.asset)) baked else Clip.SNOW_ONLY
+            if (!context.assets.has(clip.asset)) {
+                Log.w(TAG, "${clip.asset} missing: the change of chant doesn't snow")
                 return null
             }
-            return BlizzardPlayback(context.applicationContext)
+            return BlizzardPlayback(context.applicationContext, clip)
         }
 
         private fun AssetManager.has(name: String): Boolean = try {
@@ -266,9 +288,11 @@ internal fun BlizzardWeather(movie: BlizzardPlayback, weather: BlizzardWeather.W
             val t = elapsed()
             if (t < 0.72 || t > 2.32) drawEdgeFlakes(t)
         }
-        BlizzardOverlay(movie, if (snowing) Playback.PLAYING else Playback.PAUSED) {
-            val t = elapsed()
-            BlizzardOverlay.Mask(entrance = smoothstep(0.0, 0.60, t).toFloat(), departure = smoothstep(2.40, 3.20, t).toFloat())
+        if (movie.clip == BlizzardPlayback.Clip.SNOW_ONLY) {
+            BlizzardOverlay(movie, if (snowing) Playback.PLAYING else Playback.PAUSED) {
+                val t = elapsed()
+                BlizzardOverlay.Mask(entrance = smoothstep(0.0, 0.60, t).toFloat(), departure = smoothstep(2.40, 3.20, t).toFloat())
+            }
         }
     }
 }
@@ -331,7 +355,8 @@ internal fun BlizzardOverlay(movie: BlizzardPlayback, playback: Playback, mask: 
     AndroidView(
         factory = { context ->
             val assets = context.applicationContext.assets
-            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, SkyView.Resolution.ARTWORK_1080).apply {
+            // The soft snow overlays two live scenes. A smaller buffer saves fill rate in the crossfade.
+            SkyView(context, lifecycle, SkyView.Opacity.TRANSLUCENT, SkyView.Resolution.ARTWORK_720).apply {
                 frame = {
                     // Inspect each display tick so decoded frames appear promptly, then skip identical draws.
                     when (val movie = currentMovie.readiness) {

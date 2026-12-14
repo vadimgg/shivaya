@@ -6,14 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -53,8 +48,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -68,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.chant.aumnamahshivaya.DebugLaunch
@@ -77,6 +75,7 @@ import app.chant.aumnamahshivaya.animation.frameTime
 import app.chant.aumnamahshivaya.animation.smoothstep
 import app.chant.aumnamahshivaya.chant.Chant
 import app.chant.aumnamahshivaya.graphics.AumTuning
+import app.chant.aumnamahshivaya.graphics.BakedBlizzard
 import app.chant.aumnamahshivaya.graphics.BlizzardPlayback
 import app.chant.aumnamahshivaya.graphics.BlizzardWeather
 import app.chant.aumnamahshivaya.graphics.KailashLight
@@ -87,6 +86,7 @@ import app.chant.aumnamahshivaya.graphics.KindleSky
 import app.chant.aumnamahshivaya.graphics.MeditationSky
 import app.chant.aumnamahshivaya.graphics.ShivaBackdrop
 import app.chant.aumnamahshivaya.graphics.SkyView
+import app.chant.aumnamahshivaya.graphics.liveBlizzardBackdropOpacity
 import app.chant.aumnamahshivaya.graphics.rememberStormAtlas
 import app.chant.aumnamahshivaya.playback.Playback
 import app.chant.aumnamahshivaya.reminders.ChantReminder
@@ -147,7 +147,10 @@ internal fun SetupScreen(
     // Aum's numbers: a bundled file, which must be there (as iOS's AumTuning.current; the service has read it already)
     val aum = remember { checkNotNull(AumTuning.current(context.assets)) { "aum.json missing, or malformed" } }
     /** The change of chant, and the screen's clocks and tones (ChantSwitch). */
-    val change = remember { ChantSwitch(controls, aum.timings, scope, { BlizzardPlayback.create(context.applicationContext) }) }
+    var viewport by remember { mutableStateOf(Size.Zero) }
+    val change = remember {
+        ChantSwitch(controls, aum.timings, scope, { BlizzardPlayback.create(context.applicationContext, viewport) })
+    }
     DisposableEffect(change) {
         change.appeared()
         onDispose { change.disappeared() }
@@ -168,6 +171,7 @@ internal fun SetupScreen(
     /** Settings over the start screen: hidden, shown, or closing (its lines still leaving), mounted until they have gone. */
     var settings by rememberSaveable { mutableStateOf(SettingsOverlay.HIDDEN) }
     val showsSettings = settings == SettingsOverlay.SHOWN
+    var settingsChant by remember { mutableStateOf(chant) }
     var settingsPrepared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Measure the hidden settings once the start screen has had a chance to settle.
@@ -183,6 +187,7 @@ internal fun SetupScreen(
      * TalkBack's focus moves to the footer's link.
      */
     fun setSettingsVisible(visible: Boolean) {
+        if (visible) settingsChant = change.chant
         settings = if (visible) SettingsOverlay.SHOWN else SettingsOverlay.CLOSING
         if (!visible) footerFocus.requestFocus()
     }
@@ -267,13 +272,12 @@ internal fun SetupScreen(
             }
             Chant.SHIVA_SHIVA -> {
                 // Prepare the reverse direction after the crown reveal, away from its first frame.
-                delay(250)
                 if (controls.phase.value is ChantSession.Phase.Setup) change.prepareSnow()
             }
         }
     }
-    // Shiva's storm, held while its start screen shows so its session begins with it (StormAtlasStore)
-    rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off && !change.isActive)
+    // Preload the session's storm after the handoff, when its texture uploads won't compete with the reveal.
+    rememberStormAtlas(hold = chant == Chant.SHIVA_SHIVA && setup.visuals != Visuals.Off && change.handoff == null)
 
     // A line of the start screen giving way (SettingsMotion): 0 is Begin, nearest the button. The count's own line (1)
     // gives way to Settings only: the count panel takes its count over in place, and its words give way inside it.
@@ -292,7 +296,12 @@ internal fun SetupScreen(
     // the lettering takes the chant's tones, eased to the other's as it changes (iOS: withAnimation on ChantSwitch's tone)
     val ink = animateInk(change.tone, seconds = 2 * change.effect.titlePace)
     CompositionLocalProvider(LocalInk provides InkPalette.of(change.tone)) {
-        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .onSizeChanged { viewport = Size(it.width.toFloat(), it.height.toFloat()) }
+                .onGloballyPositioned { origin = it.positionInRoot() },
+        ) {
             val titleTop = Stage.y(Stage.Setup.titleY, maxHeight)
             val screen = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
             val waveOrigin = waveOrigin(aum, screen)
@@ -301,6 +310,12 @@ internal fun SetupScreen(
             // The panels sit over a dark veil. Hold the painting there so the UI has the frame budget.
             val panelMounted = settings != SettingsOverlay.HIDDEN || countPanel != CountPanel.Closed
             val backdropPlayback = if (panelMounted) Playback.PAUSED else skyPlayback
+            change.blizzard?.takeIf { it.clip == BlizzardPlayback.Clip.BAKED }?.let { movie ->
+                val aspect = movie.clip.width.toFloat() / movie.clip.height
+                BakedBlizzard(
+                    movie, Modifier.align(Alignment.Center).fillMaxSize().requiredWidth(maxOf(maxWidth, maxHeight * aspect)),
+                )
+            }
             Backdrop(change, aum, screen, waveOrigin, backdropPlayback, warmCrown) {
                 // where the drop gathers, in the painting's image px: just beneath the title's foot
                 val y = ((titleBottom ?: (screen.height * 0.15f)) + dripGap) / screen.height
@@ -332,7 +347,13 @@ internal fun SetupScreen(
             )
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color.Black))
             if (settingsPrepared || settings != SettingsOverlay.HIDDEN) {
-                SettingsScreen(setup, controls, reminder, settings, titleTop = titleTop, footerHeight = footer)
+                // The precomposed overlay keeps its last palette until it is opened.
+                CompositionLocalProvider(LocalInk provides InkPalette.of(settingsChant)) {
+                    SettingsScreen(
+                        setup.plan.lengthOptions, setup.visuals, setup.afterChant,
+                        controls, reminder, settings, titleTop = titleTop, footerHeight = footer,
+                    )
+                }
             }
             // the count panel, its chosen count where the wheel showed it, its name where the chant's stood
             if (countPanel != CountPanel.Closed) {
@@ -447,27 +468,9 @@ private fun TitleAndPlan(
             )
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(Modifier.settingsAway(countAway, fromButton = 1), horizontalAlignment = Alignment.CenterHorizontally) {
-                    // the count's controls cross over in the wave's light as it reaches them, each in its own tones
-                    AnimatedContent(
-                        targetState = setup.plan,
-                        transitionSpec = {
-                            val spec = changing(Stage.Setup.numberY, wave)
-                            fadeIn(spec) togetherWith fadeOut(spec) using SizeTransform(clip = false)
-                        },
-                        contentKey = { it.chant },
-                        label = "chantControls",
-                    ) { shown ->
-                        CompositionLocalProvider(LocalInk provides InkPalette.of(shown.chant)) {
-                            CountChoice(
-                                shown, controls,
-                                number = { lights.number.value },
-                                words = { lights.words.value },
-                                focus = if (countPanel == CountPanel.Closed) ValueWheel.Focus.WHEEL else ValueWheel.Focus.PANEL,
-                                openCounts = openCountPanel,
-                                onChosenBounds = { if (shown.chant == setup.plan.chant) onChosenBounds(it) },
-                            )
-                        }
-                    }
+                    ChantCountChoices(
+                        setup.plan, controls, lights, wave, countPanel, openCountPanel, onChosenBounds,
+                    )
                     Failure(setup.readiness)
                 }
                 Spacer(Modifier.height(Metrics.controlsGap.dp))
@@ -502,6 +505,56 @@ private fun waveOrigin(aum: AumTuning, screen: Size): Offset {
 }
 
 /**
+ * Keep both chant layouts ready so revealing a chant only fades its controls in. Only the current chant can edit
+ * the plan or position the count panel.
+ */
+@Composable
+private fun ChantCountChoices(
+    plan: SessionPlan,
+    controls: ChantControls,
+    lights: FrameLight,
+    wave: ChantChange,
+    countPanel: CountPanel,
+    openCountPanel: () -> Unit,
+    onChosenBounds: (Rect) -> Unit,
+) {
+    val shivaOpacity = animateFloatAsState(
+        if (plan.chant == Chant.SHIVA_SHIVA) 1f else 0f,
+        changing(Stage.Setup.numberY, wave), label = "chantControls",
+    )
+    val unlit = remember { Lit() }
+    Box(contentAlignment = Alignment.Center) {
+        for (chant in Chant.entries) key(chant) {
+            val selected = chant == plan.chant
+            val shown = remember(plan, chant) { plan.copy(chant = chant) }
+            fun opacity() = if (chant == Chant.SHIVA_SHIVA) shivaOpacity.value else 1f - shivaOpacity.value
+            var bounds by remember { mutableStateOf(Rect.Zero) }
+            LaunchedEffect(selected, bounds) {
+                if (selected && bounds != Rect.Zero) onChosenBounds(bounds)
+            }
+            Box(
+                Modifier
+                    .zIndex(if (selected) 1f else 0f)
+                    .graphicsLayer { alpha = opacity() }
+                    .then(if (selected) Modifier else Modifier.clearAndSetSemantics {}),
+            ) {
+                CompositionLocalProvider(LocalInk provides InkPalette.of(chant)) {
+                    CountChoice(
+                        shown, controls,
+                        number = { if (opacity() > 0f) lights.number.value else unlit },
+                        words = { if (opacity() > 0f) lights.words.value else unlit },
+                        focus = if (countPanel == CountPanel.Closed) ValueWheel.Focus.WHEEL else ValueWheel.Focus.PANEL,
+                        enabled = selected,
+                        openCounts = openCountPanel,
+                        onChosenBounds = { bounds = it },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * The pictures drawn, each a chant's (`Picture`): the chant's, or both while one gives way to the other (ChantSwitch's
  * `pictures`), Aum's showing through the snow as it thickens when the snow carries the change (`snowBackdropReveal`).
  * `dropTop` gives where Aum's drops gather (image px).
@@ -519,29 +572,49 @@ private fun Backdrop(
             if (snow != null) snowBackdropReveal(snow.elapsed) else 1f
         }
     }
+    val holdRim by remember(snow, frame) {
+        derivedStateOf {
+            frame.value
+            snow?.clip == BlizzardPlayback.Clip.BAKED && snow.hasBakedFrame && snow.elapsed < 2.64
+        }
+    }
     val warming = warmCrown && !change.isActive && change.chant == Chant.AUM_NAMAH_SHIVAYA
-    val pictures = if (warming) listOf(Chant.AUM_NAMAH_SHIVAYA, Chant.SHIVA_SHIVA) else change.pictures
-    for (chant in pictures) key(chant) {
-        val preparing = warming && chant == Chant.SHIVA_SHIVA
-        val mask = when {
-            preparing -> Modifier.graphicsLayer { alpha = 0f }
-            snow == null -> Modifier
-            else -> Modifier.graphicsLayer {
-                // Once Aum is opaque, Kailash can stay mounted but invisible.
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-                alpha = when (chant) {
-                    Chant.AUM_NAMAH_SHIVAYA -> aumReveal
-                    Chant.SHIVA_SHIVA -> if (aumReveal >= 1f) 0f else 1f
+    // Hold Aum's surface between switches so the snow reveal can reuse it immediately.
+    val keepAum = !change.isActive && change.chant == Chant.SHIVA_SHIVA
+    val pictures = when {
+        warming -> listOf(Chant.AUM_NAMAH_SHIVAYA, Chant.SHIVA_SHIVA)
+        keepAum -> listOf(Chant.SHIVA_SHIVA, Chant.AUM_NAMAH_SHIVAYA)
+        else -> change.pictures
+    }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer {
+            frame.value
+            alpha = if (snow?.hasBakedFrame == true) liveBlizzardBackdropOpacity(snow.elapsed) else 1f
+        }.background(Color.Black),
+    ) {
+        for (chant in pictures) key(chant) {
+            val preparing = warming && chant == Chant.SHIVA_SHIVA
+            val hidden = preparing || (keepAum && chant == Chant.AUM_NAMAH_SHIVAYA)
+            val mask = when {
+                hidden -> Modifier.graphicsLayer { alpha = 0f }
+                snow == null -> Modifier
+                else -> Modifier.graphicsLayer {
+                    // Once Aum is opaque, Kailash can stay mounted but invisible.
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                    alpha = when (chant) {
+                        Chant.AUM_NAMAH_SHIVAYA -> aumReveal
+                        Chant.SHIVA_SHIVA -> if (aumReveal >= 1f) 0f else 1f
+                    }
                 }
             }
-        }
-        Box(Modifier.fillMaxSize().then(mask)) {
-            val picturePlayback = when {
-                preparing -> Playback.PAUSED
-                playback == Playback.PLAYING -> change.picturePlayback(chant)
-                else -> playback
+            Box(Modifier.fillMaxSize().then(mask)) {
+                val picturePlayback = when {
+                    hidden || (chant == Chant.AUM_NAMAH_SHIVAYA && holdRim) -> Playback.PAUSED
+                    playback == Playback.PLAYING -> change.picturePlayback(chant)
+                    else -> playback
+                }
+                Picture(chant, change, aum, screen, origin, picturePlayback, preparing, dropTop)
             }
-            Picture(chant, change, aum, screen, origin, picturePlayback, preparing, dropTop)
         }
     }
 }
@@ -564,7 +637,7 @@ private fun Picture(
                 aum.timings, frameSeconds() - change.restingSince, dropTop = dropTop(), only = change.tappedDrop,
             )
         }
-        Chant.SHIVA_SHIVA -> ShivaBackdrop(playback = playback, resolution = SkyView.Resolution.ARTWORK_1080) {
+        Chant.SHIVA_SHIVA -> ShivaBackdrop(playback = playback, resolution = SkyView.Resolution.ARTWORK_900) {
             val now = frameSeconds()
             val since = if (preparing) 0.0 else change.crownRevealAt?.let { now - it }
             val reveal = since?.let {
@@ -578,14 +651,25 @@ private fun Picture(
 /** The lettering's tones easing to `chant`'s over `seconds` (iOS: the ink, animated as ChantSwitch's tone changes). */
 @Composable
 private fun animateInk(chant: Chant, seconds: Double): State<InkPalette> {
-    val target = InkPalette.of(chant)
-    val spec = easeInOut<Color>(seconds)
-    val accent = animateColorAsState(target.accent, spec, label = "accent")
-    val light = animateColorAsState(target.light, spec, label = "light")
-    val glint = animateColorAsState(target.glint, spec, label = "glint")
-    val ring = animateColorAsState(target.ring, spec, label = "ring")
-    return remember(accent, light, glint, ring) {
-        derivedStateOf { InkPalette(accent.value, light.value, glint.value, ring.value) }
+    val mix = animateFloatAsState(
+        if (chant == Chant.SHIVA_SHIVA) 1f else 0f, easeInOut(seconds), label = "ink",
+    )
+    return remember(mix) {
+        val aum = InkPalette.of(Chant.AUM_NAMAH_SHIVAYA)
+        val shiva = InkPalette.of(Chant.SHIVA_SHIVA)
+        derivedStateOf {
+            val fraction = mix.value
+            when (fraction) {
+                0f -> aum
+                1f -> shiva
+                else -> InkPalette(
+                    lerp(aum.accent, shiva.accent, fraction),
+                    lerp(aum.light, shiva.light, fraction),
+                    lerp(aum.glint, shiva.glint, fraction),
+                    lerp(aum.ring, shiva.ring, fraction),
+                )
+            }
+        }
     }
 }
 
@@ -677,11 +761,11 @@ private fun Title(
             .padding(TITLE_REACH),
         contentAlignment = Alignment.Center,
     ) {
-        // Lay out both names during the lead-in, before the picture and controls change at the reveal.
-        for (name in change.pictures) key(name) {
+        // Both names are ready before the tap, with only the current name drawn between switches.
+        for (name in Chant.entries) key(name) {
             MantraTitle(
                 name,
-                Modifier.dissolve(
+                Modifier.zIndex(if (name == chant) 1f else 0f).dissolve(
                     amount = {
                         when (name) {
                             change.leaving -> crossing().out.toFloat()

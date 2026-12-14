@@ -45,6 +45,7 @@ Run these commands from the repository root.
 | `make preview-tools` | Compile the macOS preview tools and their Metal libraries. |
 | `make preview` | Render an Aum session to `build/previews/aum.mp4`. |
 | `make preview-shiva` | Render Kailash at rest to `build/previews/kailash.mp4`. |
+| `make blizzard-baked` | Rebuild the composited Android snow switch from the existing artwork and alpha movie. Requires Metal and FFmpeg. |
 | `make session-shiva` | Render a Shiva session with audio to `build/previews/shiva-session.mp4`. |
 | `make fixtures` | Re-record the shared choreography fixtures after an intentional animation change. |
 | `make tokens` | Generate Swift and Kotlin theme values from the shared theme JSON. |

@@ -27,7 +27,7 @@ FROM ?= 0
 TO ?= 36
 
 .PHONY: help sim build-sim test fixtures android android-debug build-android build-android-debug \
-        release-apk release tokens icons shader-constants levels blizzard preview-tools preview preview-shiva session-shiva clean
+        release-apk release tokens icons shader-constants levels blizzard blizzard-baked preview-tools preview preview-shiva session-shiva clean
 
 help:
 	@echo "make sim                  Run iOS on an available simulator (optional SIMULATOR=name or UDID)"
@@ -45,6 +45,7 @@ help:
 	@echo "make session-shiva        Render a Shiva session video to $(PREVIEWS)/shiva-session.mp4"
 	@echo "make fixtures             Record shared choreography fixtures again after a visual change"
 	@echo "make tokens icons shader-constants levels blizzard"
+	@echo "make blizzard-baked      Render the composited Android snow switch (Metal and FFmpeg)"
 	@echo "make clean                Remove compiled build output"
 
 build-sim:
@@ -154,6 +155,15 @@ PREVIEW_SRC := tools/preview/main.swift tools/PreviewAudio.swift ios/Shared/Chan
 MEDITATION_SRC := tools/meditation-preview/main.swift tools/PreviewAudio.swift ios/Chant/Graphics/KailashRenderer.swift \
                   ios/Chant/Graphics/KailashChoreography.swift ios/Chant/Graphics/KailashTuning.swift \
                   ios/Chant/Chant/ChantTimeline.swift ios/Chant/Animation/Easing.swift
+
+BLIZZARD_SRC := tools/blizzard-bake/main.swift $(filter-out tools/preview/main.swift tools/meditation-preview/main.swift, $(sort $(PREVIEW_SRC) $(MEDITATION_SRC)))
+
+$(PREVIEW_TOOLS)/blizzard-bake: $(BLIZZARD_SRC)
+	@mkdir -p "$(@D)"
+	swiftc -O -target $(shell uname -m)-apple-macos14 -o "$@" $(BLIZZARD_SRC)
+
+blizzard-baked: $(PREVIEW_TOOLS)/blizzard-bake $(PREVIEW_TOOLS)/sky.metallib $(PREVIEW_TOOLS)/meditation.metallib
+	$(PREVIEW_TOOLS)/blizzard-bake
 
 $(PREVIEW_TOOLS)/preview: $(PREVIEW_SRC)
 	@mkdir -p "$(@D)"

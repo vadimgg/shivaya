@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Shader
@@ -157,9 +158,8 @@ internal val Lit.onLettering: Lit get() = if (pass > 0 && pass < 1) this else co
 
 /**
  * A band of light passing down through some lettering as the light reaches it (`at` 0 … 1 its passage, nothing
- * outside), with a soft halo: `text` in `style`, drawn over the lettering it lights. `at` is read as it is drawn, so a
- * passing band composes it only as it comes and goes. The halo blurs on Android 12 and later; before, only the band
- * shows.
+ * outside), with a soft halo: `text` in `style`, drawn over the lettering it lights. Its layout is ready before the
+ * band arrives, and `at` is read as it is drawn. The halo blurs on Android 12 and later.
  */
 @Composable
 internal fun LightBand(
@@ -169,8 +169,6 @@ internal fun LightBand(
     modifier: Modifier = Modifier,
     sweep: LightBand.Sweep = LightBand.Sweep.DOWN,
 ) {
-    val passing by remember(at) { derivedStateOf { at().let { it > 0 && it < 1 } } }
-    if (!passing) return
     val glint = LocalInk.current.glint
     val laidOut = remember { LaidOutText() }
     // the lettering laid out, and drawn only as the band: its passage, read as it is drawn
@@ -179,7 +177,10 @@ internal fun LightBand(
         val passage = at()
         if (passage > 0 && passage < 1) drawText(layout, gradient(passage, sweep, glint), alpha = 1f)
     }
-    Box(modifier.clearAndSetSemantics {}) {
+    Box(modifier.clearAndSetSemantics {}.graphicsLayer {
+        val passage = at()
+        alpha = if (passage > 0 && passage < 1) 1f else 0f
+    }) {
         // the halo beneath the band, as the lettering's size
         if (blurs) Spacer(Modifier.matchParentSize().blur(4.dp, BlurredEdgeTreatment.Unbounded).band())
         BasicText(

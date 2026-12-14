@@ -3,7 +3,7 @@ package app.chant.aumnamahshivaya.theme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -60,9 +60,10 @@ internal object Ink {
 
 /**
  * The tones a screen's lettering takes, as iOS's `@Environment(\.ink)`: each screen provides its chant's
- * (`CompositionLocalProvider(LocalInk provides InkPalette.of(chant))`).
+ * (`CompositionLocalProvider(LocalInk provides InkPalette.of(chant))`). Track readers so a palette change redraws
+ * the lettering without invalidating unrelated layouts and backdrops.
  */
-internal val LocalInk = staticCompositionLocalOf { InkPalette.of(Chant.AUM_NAMAH_SHIVAYA) }
+internal val LocalInk = compositionLocalOf { InkPalette.of(Chant.AUM_NAMAH_SHIVAYA) }
 
 
 /** SwiftUI includes the last character's tracking in the text's layout width. */
