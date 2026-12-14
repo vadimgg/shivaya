@@ -2,10 +2,18 @@
 
 ## [Unreleased]
 
+## [0.1.0-beta.6] — 2026-12-14
+
+Android opens with an intro, keeps the iPhone's proportions on every screen, and switches chants more smoothly.
+
+- Android opens with an intro: the splash's golden rim comes alive in the app's own window, breathes if the start screen is still loading, then glides onto the start screen's rim as the title, count, Begin and Settings come in one after another. A quick start plays it in about two seconds; reopening a running app glides at once, and "Remove animations" crossfades.
+- Android screens are laid out on the iPhone's proportions and scaled to the window, so the lettering keeps the same size relative to the screen and the artwork whatever the phone's display density or font size. Settings rows still follow the system font size. Letter-spaced capitals are centred, and the Devanagari headline fades as a whole without visible seams.
 - On Android portrait screens, the Shiva Shiva to Aum Namah Shivaya switch plays the snow and backdrop reveal as one 30 fps clip on its own surface. Wider screens keep the live backdrop transition.
 - The chant titles and count controls are laid out ahead of the switch, and Kailash’s session storm textures load after the transition settles.
+- On iOS and Android, tapping Aum Namah Shivaya's title while its drop is still glowing lets the drop finish before the switch begins, instead of cutting it off and dropping again. Begin, the count panel and Settings wait with it.
+- On the Android start screen, Begin, the count wheel and the measures take taps reliably, and the count's time estimate appears as soon as the chant timings load.
+- In the Android count panel, a count you change or remove leaves the list, so changing 11 to 1 no longer shows 111.
 - `make blizzard-baked` rebuilds the composited snow clip from the existing artwork and alpha movie.
-- Android opens with an intro: the splash's golden rim comes alive in the app's own window, breathes if the start screen is still loading, then glides onto the start screen's rim as the title, count, Begin and Settings come in one after another. A quick start plays it in about two seconds; reopening a running app glides at once, and "Remove animations" crossfades.
 
 ## [0.1.0-beta.5] — 2026-12-14
 
